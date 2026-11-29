@@ -1,0 +1,6 @@
+version: "2"
+authtoken: 3DIljsyP8ALhsGeorNrIGTgnJ0r_6kdZRnGLVrxgvJFHex3mV
+tunnels:
+  backend:
+    proto: http
+    addr: 3000

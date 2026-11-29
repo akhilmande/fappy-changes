@@ -1,0 +1,238 @@
+/* ===== Creator List View (Featured Experts style) ===== */
+.creator-list {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
+.creator-list-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  border-radius: 12px;
+  padding: 16px;
+  gap: 12px;
+  position: relative;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: none; /* Removed the 0 2px 10px shadow to match history card */
+  text-decoration: none;
+  border: 1px solid var(--border-main);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.creator-list-card:hover {
+  /* No hover effect to keep consistent with call history cards */
+}
+
+.creator-list-card-main {
+  display: flex;
+  gap: 12px;
+  align-items: center; /* Center items vertically for app feel */
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.creator-list-avatar-wrapper {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 64px;
+}
+
+.creator-list-avatar-container {
+  position: relative;
+}
+
+.creator-list-avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.creator-list-online-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  background-color: #22c55e;
+  border: 2px solid var(--surface-main);
+  border-radius: 50%;
+}
+
+.creator-list-status-pill {
+  border: 1px solid #22c55e;
+  color: #22c55e;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: transparent;
+  line-height: 1;
+}
+
+.creator-list-rating {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #f59e0b;
+}
+
+.creator-list-info {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0; /* CRITICAL: Allows text-overflow to work properly */
+}
+
+.creator-list-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 0;
+}
+
+.creator-list-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin: 0;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.creator-list-age {
+  color: var(--muted-text);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.creator-list-location {
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.creator-list-rate {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.creator-list-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.creator-list-lang {
+  color: var(--muted-text);
+  font-size: 0.8rem;
+}
+
+.creator-list-call-btn {
+  background: #3b82f6;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  white-space: nowrap;
+}
+
+.creator-list-call-btn:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+.creator-list-call-btn:disabled {
+  background: var(--border-main);
+  color: var(--muted-text);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.creator-list-call-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.creator-list-bio-container {
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-main);
+  box-sizing: border-box;
+}
+
+.creator-list-bio {
+  color: var(--muted-text);
+  font-size: 0.85rem;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* On very small screens, shrink further */
+@media (max-width: 380px) {
+  .creator-list-card-main {
+    gap: 8px;
+  }
+  .creator-list-avatar-wrapper {
+    width: 54px;
+  }
+  .creator-list-avatar {
+    width: 48px;
+    height: 48px;
+  }
+  .creator-list-call-btn {
+    padding: 6px 12px;
+    font-size: 0.8rem;
+  }
+}
+
+/* Streaming / Live States */
+.creator-list-status-pill.live {
+  border-color: #ef4444;
+  color: #ffffff;
+  background-color: #ef4444;
+  animation: pulse-live 2s infinite;
+}
+
+.creator-list-call-btn.live {
+  background: linear-gradient(90deg, #ff4b2b 0%, #ff416c 100%);
+}
+
+.creator-list-call-btn.live:hover {
+  filter: brightness(1.1);
+}
+
+@keyframes pulse-live {
+  0% { opacity: 1; }
+  50% { opacity: 0.7; }
+  100% { opacity: 1; }
+}

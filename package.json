@@ -1,0 +1,12 @@
+{
+  "name": "creator-platform",
+  "version": "1.0.0",
+  "description": "Root package for managing frontend and backend",
+  "scripts": {
+    "dev": "taskkill /F /IM ngrok.exe 2>NUL & start cmd /k \"ngrok http 5173\" && start cmd /k \"ngrok http 3000\" && npx concurrently --names \"backend,frontend\" --prefix-colors \"blue,green\" \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "dev:all-windows": "taskkill /F /IM ngrok.exe 2>NUL & start cmd /k \"npm run dev --prefix backend\" && start cmd /k \"npm run dev --prefix frontend\" && start cmd /k \"ngrok http 5173\" && start cmd /k \"ngrok http 3000\"",
+    "dev:it": "taskkill /F /IM ngrok.exe 2>NUL & npx concurrently --names \"backend,frontend,ngrok-b\" --prefix-colors \"blue,green,cyan\" \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\" \"ngrok http 3000\""
+  },
+  "author": "",
+  "license": "ISC"
+}

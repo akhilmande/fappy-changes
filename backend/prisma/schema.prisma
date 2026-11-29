@@ -1,0 +1,701 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  name      String  @db.VarChar(50)
+  email     String  @unique @db.VarChar(255)
+  password  String
+  role      Role    @default(VIEWER)
+  avatarUrl String? @db.VarChar(500)
+
+  // Account standing, controlled from the admin panel. SUSPENDED/BANNED users
+  // are rejected at authMiddleware so every API surface is locked at once.
+  status          UserStatus @default(ACTIVE)
+  statusReason    String?    @db.VarChar(300)
+  statusChangedAt DateTime?
+
+  // A user MAY have a creator profile (only if they become a creator)
+  creatorProfile CreatorProfile?
+
+  // A user MAY have a viewer profile (only if they become a viewer)
+  viewerProfile ViewerProfile?
+
+  // Calls placed/received by this user. Two relations because a single user
+  // may appear as either party on a call (and as caller/host on livestreams).
+  callsAsCaller Call[] @relation("CallsAsCaller")
+  callsAsCallee Call[] @relation("CallsAsCallee")
+
+  messagesSent CallMessage[] @relation("MessagesSent")
+
+  // Live-stream gifts this user sent (as a viewer) and received (as a creator).
+  giftsSent     StreamGift[] @relation("GiftsSent")
+  giftsReceived StreamGift[] @relation("GiftsReceived")
+
+  // 1:1 DM conversations — a viewer opens one per creator they contact.
+  conversationsAsViewer  Conversation[]  @relation("ConversationsAsViewer")
+  conversationsAsCreator Conversation[]  @relation("ConversationsAsCreator")
+  directMessages         DirectMessage[]
+
+  // Prepaid wallet that funds paid 1:1 calls. Created lazily on first access
+  // (see wallet.service.js) so existing users don't need a backfill migration.
+  wallet Wallet?
+
+  // Real-money top-up orders placed through the payment gateway (Jetpe). Each
+  // successful order credits `points` into the wallet above.
+  paymentOrders PaymentOrder[]
+
+  // Creator subscriptions held by this user (as a fan/viewer)
+  subscriptions Subscription[] @relation("FanSubscriptions")
+
+  // Subscribers received by this user (as a creator)
+  subscribersReceived Subscription[] @relation("CreatorSubscribers")
+
+  // Subscription payment orders targeting this creator
+  creatorSubscriptionOrders PaymentOrder[] @relation("CreatorSubscriptionOrders")
+
+  // Feed posts authored by this user (only creators post). Each post is either
+  // PUBLIC (everyone) or SUBSCRIBERS-only (locked/blurred for non-subscribers).
+  posts Post[] @relation("CreatorPosts")
+
+  // Engagement on feed posts: one like row per (post, user); share rows are an
+  // append-only log of every share action (used for the share counter).
+  postLikes  PostLike[]  @relation("PostLikes")
+  postShares PostShare[] @relation("PostShares")
+  comments   Comment[]   @relation("UserComments")
+
+  // Follows. `following` = creators this user follows (as a viewer);
+  // `followers` = users following this creator. Both sides point at User
+  // because a follow is a relation between two accounts, not two profiles.
+  following Follow[] @relation("Following")
+  followers Follow[] @relation("Followers")
+
+  // Admin-panel relations: actions performed by this user (when ADMIN),
+  // moderation reports filed/resolved, and creator payouts processed.
+  adminAuditLogs  AdminAuditLog[] @relation("AuditActor")
+  reportsFiled    Report[]        @relation("ReportsFiled")
+  reportsResolved Report[]        @relation("ReportsResolved")
+  payouts         Payout[]        @relation("PayoutCreator")
+  payoutsHandled  Payout[]        @relation("PayoutProcessor")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model CreatorProfile {
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  userId              String   @unique @db.Uuid
+  bio                 String   @db.VarChar(500)
+  ratePerMinute       Decimal  @db.Decimal(10, 2) // video call rate (USD/min)
+  audioRatePerMinute  Decimal  @default(0.50) @db.Decimal(10, 2) // audio call rate (USD/min)
+  streamRatePerMinute Decimal  @default(1.00) @db.Decimal(10, 2) // livestream rate (USD/min)
+  chatRatePerMinute   Decimal  @default(0.25) @db.Decimal(10, 2) // chat rate (USD/min)
+  profilePicture      String   @db.VarChar(500)
+  dateOfBirth         DateTime
+  country             String   @db.VarChar(50)
+  gender              Gender?
+  // Geo coordinates captured at onboarding (browser geolocation). Nullable so
+  // existing rows migrate cleanly and users who decline the permission still work.
+  latitude            Float?
+  longitude           Float?
+  isOnboarded         Boolean  @default(false)
+
+  // Admin controls. approvalStatus defaults APPROVED so creators that
+  // onboarded before the admin panel existed keep working untouched; flip the
+  // default to PENDING later if/when a manual review gate is wanted.
+  isFeatured     Boolean        @default(false)
+  approvalStatus ApprovalStatus @default(APPROVED)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // The other side of the handshake — links back to User
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("creator_profiles")
+}
+
+model ViewerProfile {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  userId           String   @unique @db.Uuid
+  displayName      String   @db.VarChar(50)
+  avatar           String   @db.VarChar(500)
+  bio              String?  @db.VarChar(300)
+  dateOfBirth      DateTime
+  country          String   @db.VarChar(50)
+  // Preferred creator gender for the online list. NULL = "Any" (no filter).
+  genderPreference Gender?
+  // Geo coordinates captured at onboarding; used to sort creators nearest-first.
+  latitude         Float?
+  longitude        Float?
+  isOnboarded      Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("viewer_profiles")
+}
+
+// A `Call` is the durable record of a 1:1 private call OR a livestream.
+//
+// For PRIVATE_CALL: callerId = the viewer initiating, calleeId = the creator.
+// For LIVESTREAM:   callerId = the creator/host, calleeId = NULL (broadcast,
+//                   no specific other party). Per-viewer join records are NOT
+//                   tracked at MVP — too noisy. Add a `StreamView` table later
+//                   if/when we need per-viewer analytics.
+//
+// `channelName` is generated server-side (UUID) and is what both Agora SDK
+// and our token endpoint key off of. Never trust a client-supplied channel.
+model Call {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  channelName String     @unique @db.VarChar(64)
+  callerId    String     @db.Uuid
+  calleeId    String?    @db.Uuid
+  callType    CallType   @default(PRIVATE_CALL)
+  status      CallStatus @default(INITIATED)
+
+  startedAt   DateTime  @default(now())
+  connectedAt DateTime?
+  endedAt     DateTime?
+  durationSec Int?
+
+  // Snapshotted at call creation so billing uses the rate the viewer agreed to,
+  // not whatever the creator sets later.
+  rateSnapshotPerMinute Decimal? @db.Decimal(10, 2)
+
+  caller User  @relation("CallsAsCaller", fields: [callerId], references: [id])
+  callee User? @relation("CallsAsCallee", fields: [calleeId], references: [id])
+
+  messages CallMessage[]
+  gifts    StreamGift[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Common access patterns: list a user's recent calls, find an active call
+  // by channel, find the latest active call for a creator (livestream).
+  @@index([callerId, startedAt(sort: Desc)])
+  @@index([calleeId, startedAt(sort: Desc)])
+  @@index([status])
+  @@map("calls")
+}
+
+// In-call chat. Scoped to a single Call — messages are written via the
+// `chat:send` socket event after the server verifies the sender is a
+// participant on a non-terminal call. We keep them indefinitely so the
+// call detail screen can replay the transcript.
+model CallMessage {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  callId    String    @db.Uuid
+  senderId  String    @db.Uuid
+  body      String    @db.VarChar(2000)
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  call   Call @relation(fields: [callId], references: [id], onDelete: Cascade)
+  sender User @relation("MessagesSent", fields: [senderId], references: [id])
+
+  @@index([callId, createdAt])
+  @@map("call_messages")
+}
+
+// A virtual gift a viewer sent to a creator during a livestream. Durable record
+// for the creator's earnings history / analytics; the actual points movement is
+// recorded separately as GIFT_SENT / GIFT_RECEIVED wallet transactions, written
+// in the SAME transaction so a gift row can never exist without its money moving
+// (and vice versa). `value` is snapshotted in points so history stays accurate
+// even if the gift's catalog price changes later.
+model StreamGift {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  callId    String   @db.Uuid
+  senderId  String   @db.Uuid
+  creatorId String   @db.Uuid
+  giftKey   String   @db.VarChar(30)
+  value     Int
+  // Client-generated idempotency key. A retried socket emit (dropped ack /
+  // reconnect) carries the same clientId, so this unique constraint stops the
+  // same gift being charged twice. Nullable for legacy rows (NULLs don't
+  // collide in a Postgres unique index).
+  clientId  String?  @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  call    Call @relation(fields: [callId], references: [id], onDelete: Cascade)
+  sender  User @relation("GiftsSent", fields: [senderId], references: [id])
+  creator User @relation("GiftsReceived", fields: [creatorId], references: [id])
+
+  @@unique([senderId, clientId])
+  @@index([creatorId, createdAt(sort: Desc)])
+  @@index([callId, createdAt])
+  @@map("stream_gifts")
+}
+
+// Prepaid wallet — one per user. Balance is stored as a whole-number count of
+// "points" (matches the "pts" shown in the UI) to avoid floating-point drift
+// on money. Viewers spend points to fund 1:1 calls; the balance is debited one
+// minute at a time while a call's media is connected (see billing.service.js).
+model Wallet {
+  id      String @id @default(uuid(7)) @db.Uuid
+  userId  String @unique @db.Uuid
+  balance Int    @default(0) // whole points; never negative (enforced by atomic debit)
+
+  user         User                @relation(fields: [userId], references: [id])
+  transactions WalletTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("wallets")
+}
+
+// Append-only ledger. Every balance change writes one row so top-ups and
+// per-minute call debits are auditable. `amount` is signed: positive for
+// TOPUP/REFUND, negative for CALL_DEBIT. `balanceAfter` snapshots the running
+// balance so a statement can be rendered without replaying the whole ledger.
+model WalletTransaction {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  walletId     String        @db.Uuid
+  type         WalletTxnType
+  amount       Int // signed points (+topup/refund, -debit)
+  balanceAfter Int
+  callId       String?       @db.Uuid // set for per-call debits
+  note         String?       @db.VarChar(200)
+  createdAt    DateTime      @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@index([walletId, createdAt(sort: Desc)])
+  @@map("wallet_transactions")
+}
+
+// A real-money top-up routed through the payment gateway (Jetpe). The order is
+// created BEFORE we call the gateway (status PENDING) so a crash mid-flow is
+// recoverable. On a verified success it transitions PENDING → SUCCESS exactly
+// once and credits `points` to the user's wallet (linked via walletTxnId). The
+// PENDING → SUCCESS transition is the idempotency guard so the /verify poll and
+// the webhook can never double-credit.
+//
+// `amount` is the real currency charged (e.g. INR), a Decimal so fractional
+// money is exact; `points` is the whole-number wallet credit. They relate by
+// CURRENCY_PER_POINT (default 1 → 1 point = ₹1).
+model PaymentOrder {
+  id     String             @id @default(uuid(7)) @db.Uuid
+  userId String             @db.Uuid
+  points Int // wallet points credited on success (0 for subscription orders)
+  amount Decimal            @db.Decimal(10, 2) // real money charged
+  status PaymentOrderStatus @default(PENDING)
+
+  // What a successful order buys. TOPUP (default, back-compat for existing rows)
+  // credits `points` to the wallet; SUBSCRIPTION activates/extends the platform
+  // subscription by `periodDays` on the `planKey`. The same gateway create/verify/
+  // webhook plumbing settles both — see payment.service.js.
+  purpose           PaymentPurpose @default(TOPUP)
+  planKey           String?        @db.VarChar(40) // set for SUBSCRIPTION orders
+  periodDays        Int? // access days granted on success, for SUBSCRIPTION orders
+  gateway           String         @default("jetpe") @db.VarChar(20)
+  // Our order id sent to the gateway; unique so one order maps to one gateway txn.
+  gatewayOrderId    String         @unique @db.VarChar(80)
+  gatewayPaymentId  String?        @db.VarChar(120) // gateway's txn/UTR id
+  gatewayRawPayload Json? // last raw status/webhook payload, for audit
+  walletTxnId       String?        @db.Uuid // the TOPUP ledger row, once credited
+  note              String?        @db.VarChar(200)
+
+  creatorId String? @db.Uuid // target creator for SUBSCRIPTION orders
+  creator   User?   @relation("CreatorSubscriptionOrders", fields: [creatorId], references: [id])
+
+  user User @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([creatorId])
+  @@index([status])
+  @@map("payment_orders")
+}
+
+enum PaymentOrderStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum PaymentPurpose {
+  TOPUP // credits wallet points (the original, default behaviour)
+  SUBSCRIPTION // activates/extends creator subscription
+}
+
+// Creator subscription. A fan subscribes to a specific creator to unlock
+// that creator's premium content, posts, and VIP interactions.
+// Exactly one row per (userId, creatorId): renewals extend `currentPeriodEnd`.
+model Subscription {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  userId           String             @db.Uuid
+  creatorId        String?            @db.Uuid // specific creator this subscription belongs to (null = platform/legacy)
+  status           SubscriptionStatus @default(ACTIVE)
+  planKey          String             @db.VarChar(40)
+  currentPeriodEnd DateTime // access is granted only while now < this
+  startedAt        DateTime           @default(now()) // first-ever activation
+  cancelledAt      DateTime? // set if the user cancels (keeps access until period end)
+
+  user    User  @relation("FanSubscriptions", fields: [userId], references: [id])
+  creator User? @relation("CreatorSubscribers", fields: [creatorId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, creatorId])
+  @@index([userId, creatorId])
+  @@index([creatorId, status])
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+}
+
+enum SubscriptionStatus {
+  ACTIVE // paid and within the current period
+  EXPIRED // period lapsed without renewal
+  CANCELLED // user cancelled (may still be within a paid period until it ends)
+}
+
+// A creator's feed post. The creator chooses the audience per post via
+// `visibility`: PUBLIC posts are visible to everyone (subscribed or not);
+// SUBSCRIBERS posts are premium — only users with an active platform
+// subscription see the media. For everyone else the post is returned "locked"
+// (media key withheld server-side, never just hidden in the UI) so the frontend
+// can render a blurred paywall prompting them to subscribe.
+//
+// `mediaKey` is the storage key (S3) for an optional image; text-only posts
+// leave it null. Media view URLs are presigned on read and only ever generated
+// for unlocked posts.
+model Post {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  creatorId  String         @db.Uuid
+  caption    String?        @db.VarChar(2000)
+  mediaKey   String?        @db.VarChar(500) // storage key; null for text-only posts
+  mediaType  PostMediaType?
+  visibility PostVisibility @default(PUBLIC)
+
+  // Discovery tags, normalised to lowercase-hyphenated at write time (see
+  // normalizeTags in post.service.js) so "Yoga", "#yoga" and "yoga" all match.
+  tags String[] @db.VarChar(30)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  creator User @relation("CreatorPosts", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  // Engagement. All cascade with the post so deleting a post cleans up.
+  likes    PostLike[]
+  shares   PostShare[]
+  comments Comment[]
+
+  // List a creator's posts newest-first; scan the public feed newest-first.
+  @@index([creatorId, createdAt(sort: Desc)])
+  @@index([visibility, createdAt(sort: Desc)])
+  // GIN index so tag filters (`tags @> ARRAY[...]`) don't degrade into a table
+  // scan as the feed grows.
+  @@index([tags], type: Gin)
+  @@map("posts")
+}
+
+// One row per (post, user) — the unique constraint IS the "already liked" check,
+// so a double-tap can never inflate the count. Unliking deletes the row.
+model PostLike {
+  id     String @id @default(uuid(7)) @db.Uuid
+  postId String @db.Uuid
+  userId String @db.Uuid
+
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation("PostLikes", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("post_likes")
+}
+
+// Append-only log of share actions. Unlike likes this is NOT unique per user —
+// sharing the same post twice legitimately counts twice — and `channel` records
+// where it went so we can see which surfaces actually drive traffic.
+model PostShare {
+  id      String           @id @default(uuid(7)) @db.Uuid
+  postId  String           @db.Uuid
+  userId  String           @db.Uuid
+  channel PostShareChannel @default(LINK)
+
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation("PostShares", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("post_shares")
+}
+
+// User comment on a feed post.
+model Comment {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  postId    String   @db.Uuid
+  userId    String   @db.Uuid
+  text      String   @db.VarChar(1000)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation("UserComments", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("comments")
+}
+
+// Runtime-editable platform configuration, set from the admin panel. A plain
+// key/value table (values stored as strings, coerced by settings.service) so a
+// new knob needs no migration — the service owns the defaults and the
+// validation, and an unknown/absent key simply falls back to its default.
+//
+// Deliberately NOT env vars: these are commercial levers (free-preview length,
+// free call time, platform fee) an operator must be able to change without a
+// redeploy.
+model PlatformSetting {
+  key       String   @id @db.VarChar(60)
+  value     String   @db.VarChar(200)
+  updatedAt DateTime @updatedAt
+
+  @@map("platform_settings")
+}
+
+// A viewer following a creator. Free and one-directional — unlike the paid
+// Subscription (which unlocks premium media platform-wide), a follow only says
+// "keep me in the loop about this creator": it powers the Following feed, the
+// follower counters, and the go-live/new-post pings.
+//
+// The unique (followerId, creatorId) pair IS the "already following" check, so
+// a double-tap can never inflate the count; unfollowing deletes the row. Both
+// FKs cascade so deleting either account cleans up its follow graph.
+model Follow {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  followerId String   @db.Uuid
+  creatorId  String   @db.Uuid
+  createdAt  DateTime @default(now())
+
+  follower User @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+  creator  User @relation("Followers", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, creatorId])
+  // List a creator's followers newest-first, and a viewer's following list.
+  @@index([creatorId, createdAt(sort: Desc)])
+  @@index([followerId, createdAt(sort: Desc)])
+  @@map("follows")
+}
+
+enum PostShareChannel {
+  LINK // copied the link to the clipboard
+  NATIVE // OS share sheet (navigator.share)
+  WHATSAPP
+  TELEGRAM
+  TWITTER
+  FACEBOOK
+  OTHER
+}
+
+enum PostVisibility {
+  PUBLIC // visible to everyone (subscribed and unsubscribed)
+  SUBSCRIBERS // premium — media shown only to active subscribers
+}
+
+enum PostMediaType {
+  IMAGE
+  VIDEO
+}
+
+enum WalletTxnType {
+  TOPUP
+  CALL_DEBIT
+  CALL_EARNING
+  REFUND
+  ADMIN_ADJUSTMENT // manual credit/debit from the admin panel (audited)
+  PAYOUT // points debited from a creator wallet when a payout is processed
+  GIFT_SENT // points debited from a viewer when they send a live-stream gift
+  GIFT_RECEIVED // points credited to a creator when a viewer sends them a gift
+  SUBSCRIPTION_EARNING // earnings credited to creator from a fan subscription
+}
+
+enum Role {
+  CREATOR
+  VIEWER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED // temporary lock — admin can reactivate
+  BANNED // permanent lock
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum CallType {
+  PRIVATE_CALL
+  AUDIO_CALL
+  LIVESTREAM
+}
+
+enum CallStatus {
+  INITIATED // record created, callee not yet notified
+  RINGING // socket.io invite delivered, awaiting accept/reject
+  ACCEPTED // callee accepted; both sides should join Agora channel
+  REJECTED // callee declined
+  MISSED // callee never answered (timeout)
+  ENDED // hung up normally
+  CANCELLED // caller cancelled before connect
+  LIVE // livestream is active (host streaming)
+}
+
+// One Conversation per (viewer, creator) pair. lastMessageAt is bumped on
+// every new message so the inbox can sort by recent activity without a
+// sub-query.
+model Conversation {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  viewerId      String   @db.Uuid
+  creatorId     String   @db.Uuid
+  lastMessageAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  viewer  User @relation("ConversationsAsViewer", fields: [viewerId], references: [id])
+  creator User @relation("ConversationsAsCreator", fields: [creatorId], references: [id])
+
+  messages DirectMessage[]
+
+  @@unique([viewerId, creatorId])
+  @@index([viewerId, lastMessageAt(sort: Desc)])
+  @@index([creatorId, lastMessageAt(sort: Desc)])
+  @@map("conversations")
+}
+
+// Each row is one message in a 1:1 DM thread. senderRole is snapshotted at
+// write time so the transcript stays readable even if the user's role changes.
+model DirectMessage {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  conversationId String    @db.Uuid
+  senderId       String    @db.Uuid
+  senderRole     Role
+  body           String    @db.VarChar(2000)
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id])
+
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@map("direct_messages")
+}
+
+// ---------------------------------------------------------------------------
+// Admin panel models
+// ---------------------------------------------------------------------------
+
+// Append-only trail of every mutating admin action. `before`/`after` snapshot
+// the touched fields as JSON so a dispute can be reconstructed without
+// guessing. Never updated or deleted — only inserted.
+model AdminAuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  adminId    String   @db.Uuid
+  action     String   @db.VarChar(60) // e.g. USER_BAN, WALLET_ADJUST, PAYOUT_PROCESS
+  targetType String   @db.VarChar(30) // USER | CREATOR | CALL | WALLET | PAYOUT | REPORT | MESSAGE
+  targetId   String?  @db.VarChar(64)
+  before     Json?
+  after      Json?
+  reason     String?  @db.VarChar(300)
+  createdAt  DateTime @default(now())
+
+  admin User @relation("AuditActor", fields: [adminId], references: [id])
+
+  @@index([adminId, createdAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@map("admin_audit_logs")
+}
+
+// Moderation queue. Users report a message/user; admins resolve or dismiss.
+// targetId is a loose string (no FK) because the target may be a CallMessage,
+// DirectMessage, or User — `targetType` disambiguates.
+model Report {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  reporterId   String       @db.Uuid
+  targetType   ReportTarget
+  targetId     String       @db.VarChar(64)
+  reason       String       @db.VarChar(500)
+  status       ReportStatus @default(OPEN)
+  resolvedById String?      @db.Uuid
+  resolution   String?      @db.VarChar(300)
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  reporter   User  @relation("ReportsFiled", fields: [reporterId], references: [id])
+  resolvedBy User? @relation("ReportsResolved", fields: [resolvedById], references: [id])
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("reports")
+}
+
+// A creator cash-out. Created and marked PROCESSED/REJECTED from the admin
+// panel; processing debits `points` from the creator's wallet (PAYOUT ledger
+// row) inside the same transaction so points can't be paid out twice.
+model Payout {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  creatorId     String       @db.Uuid
+  points        Int // wallet points being cashed out
+  amount        Decimal      @db.Decimal(10, 2) // real money owed (points × CURRENCY_PER_POINT)
+  status        PayoutStatus @default(PENDING)
+  processedById String?      @db.Uuid
+  note          String?      @db.VarChar(300)
+  processedAt   DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  creator     User  @relation("PayoutCreator", fields: [creatorId], references: [id])
+  processedBy User? @relation("PayoutProcessor", fields: [processedById], references: [id])
+
+  @@index([creatorId, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("payouts")
+}
+
+enum ReportTarget {
+  USER
+  CALL_MESSAGE
+  DIRECT_MESSAGE
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum PayoutStatus {
+  PENDING
+  PROCESSED
+  REJECTED
+}
