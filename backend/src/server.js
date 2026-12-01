@@ -41,7 +41,7 @@ const shutdown = async (signal) => {
   server.close(async () => {
     try {
       await prisma.$disconnect();
-      await redisClient.quit();
+      if (redisClient.isOpen) await redisClient.quit().catch(() => {});
 
       console.log(" All connections closed. Process terminated");
       process.exit(0);
@@ -59,7 +59,7 @@ process.on("unhandledRejection", async (err) => {
   console.error(" Unhandled Rejection:", err);
 
   await prisma.$disconnect();
-  await redisClient.quit();
+  if (redisClient.isOpen) await redisClient.quit().catch(() => {});
   process.exit(1);
 });
 
@@ -67,6 +67,6 @@ process.on("uncaughtException", async (err) => {
   console.error(" Uncaught Exception:", err);
 
   await prisma.$disconnect();
-  await redisClient.quit();
+  if (redisClient.isOpen) await redisClient.quit().catch(() => {});
   process.exit(1);
 });

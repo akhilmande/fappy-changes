@@ -1,4 +1,4 @@
-import redisClient from "../config/redis.js";
+import redisClient, { isRedisUsable } from "../config/redis.js";
 import prisma from "../config/prisma.js";
 import storage from "../utils/storage/s3.storage.js";
 import { key } from "../utils/rediskey.js";
@@ -74,7 +74,7 @@ const PUBLIC_PROFILE_FIELDS = {
 const pruneStaleIds = async (userIds) => {
   if (!userIds || !userIds.length) return [];
   try {
-    if (!redisClient.isOpen) return userIds;
+    if (!isRedisUsable()) return userIds;
 
     const aliveFlags = await Promise.all(
       userIds.map((id) => redisClient.exists(lastSeenKey(id)).catch(() => true))
@@ -141,7 +141,7 @@ export const getOnlineStatusMap = async () => {
   try {
     const statusMap = new Map();
 
-    if (!redisClient.isOpen) {
+    if (!isRedisUsable()) {
       pruneMemoryPresence();
       for (const [uid, entry] of memoryPresence.entries()) {
         statusMap.set(uid, VALID_STATUSES.has(entry.status) ? entry.status : STATUS.ONLINE);
@@ -188,7 +188,7 @@ export const setCreatorOnline = async (userId) => {
     throw new ApiError(409, "Creator profile not onboarded");
   }
 
-  if (!redisClient.isOpen) {
+  if (!isRedisUsable()) {
     pruneMemoryPresence();
     const existing = memoryPresence.get(userId)?.status;
     const nextStatus = existing && VALID_STATUSES.has(existing) ? existing : STATUS.ONLINE;
@@ -220,7 +220,7 @@ export const setCreatorOnline = async (userId) => {
 // Explicit offline — used by /availability/offline and on socket disconnect.
 export const setCreatorOffline = async (userId) => {
   memoryPresence.delete(userId);
-  if (!redisClient.isOpen) return { userId };
+  if (!isRedisUsable()) return { userId };
   try {
     await redisClient.sRem(onlineSetKey(), userId).catch(() => {});
     await redisClient.del(lastSeenKey(userId)).catch(() => {});
@@ -238,7 +238,7 @@ export const setCreatorStatus = async (userId, status) => {
     throw new ApiError(400, `status must be one of: ${[...VALID_STATUSES].join(", ")}`);
   }
 
-  if (!redisClient.isOpen) {
+  if (!isRedisUsable()) {
     const now = Date.now();
     memoryPresence.set(userId, {
       status,
@@ -338,7 +338,7 @@ export const isCreatorOnline = async (userId) => {
     }
 
     let lastSeen = null;
-    if (!redisClient.isOpen) {
+    if (!isRedisUsable()) {
       const entry = memoryPresence.get(userId);
       lastSeen = entry ? new Date(entry.lastSeenMs).toISOString() : new Date().toISOString();
     } else {
@@ -358,7 +358,7 @@ export const isCreatorOnline = async (userId) => {
 
 export const cleanupStaleCreators = async () => {
   try {
-    if (!redisClient.isOpen) return pruneMemoryPresence();
+    if (!isRedisUsable()) return pruneMemoryPresence();
     const ids = await redisClient.sMembers(onlineSetKey());
     const aliveIds = await pruneStaleIds(ids);
     return { scanned: ids.length, removed: ids.length - aliveIds.length };

@@ -1,4 +1,4 @@
-import redisClient from "../config/redis.js";
+import redisClient, { isRedisUsable } from "../config/redis.js";
 import { key } from "../utils/rediskey.js";
 
 // Simple fixed-window rate limit backed by Redis INCR + EX. Cheap and safe
@@ -10,7 +10,7 @@ const chatSendKey = (userId) => key(`ratelimit:chat:send:${userId}`);
 
 const consume = async (redisKey, max, windowSeconds) => {
   try {
-    if (!redisClient.isOpen) return true;
+    if (!isRedisUsable()) return true;
     const count = await redisClient.incr(redisKey);
     if (count === 1) {
       await redisClient.expire(redisKey, windowSeconds);
