@@ -5,41 +5,21 @@ import { attachHandlers } from "./handlers.js";
 
 let ioInstance = null;
 
-const parseConfiguredOrigins = () =>
-  (process.env.CLIENT_URL || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-// Dev tunnel origins. Matches ngrok free tunnels (*.ngrok-free.app/.dev),
-// ngrok reserved domains (*.ngrok.app / *.ngrok.io), and Cloudflare quick
-// tunnels (*.trycloudflare.com) — the frontend is sometimes served through the
-// latter (see VITE_NGROK_URL in frontend/.env.local), and without this the
-// socket.io handshake from a phone on that origin is rejected, killing call
-// signaling entirely.
-const TUNNEL_ORIGIN_REGEX =
-  /^https:\/\/[a-z0-9-]+\.(ngrok-free\.(app|dev)|ngrok\.(app|io)|trycloudflare\.com)$/i;
-
-const isOriginAllowed = (origin, configuredOrigins) => {
-  if (!origin) return true;
-  if (configuredOrigins.includes(origin)) return true;
-  if (process.env.NODE_ENV === "development" && TUNNEL_ORIGIN_REGEX.test(origin)) return true;
-  return false;
-};
-
 // Initialise socket.io and attach it to the existing HTTP server. Call once
 // from server.js after the http server is created but before .listen().
 export const initSocket = (httpServer) => {
   if (ioInstance) return ioInstance;
-  const configuredOrigins = parseConfiguredOrigins();
 
   ioInstance = new Server(httpServer, {
+    // Match Express CORS (app.js): allow any origin dynamically and permit
+    // ngrok-skip-browser-warning. Without this, browsers (which omit Origin on
+    // same-origin GETs but send it on POSTs and WebSocket upgrades) fail the
+    // polling POST handshake with "xhr post error" whenever the live domain,
+    // localhost port, or 127.0.0.1 isn't listed verbatim in CLIENT_URL.
     cors: {
-      origin: (origin, callback) => {
-        if (isOriginAllowed(origin, configuredOrigins)) return callback(null, true);
-        return callback(new Error(`Socket origin not allowed: ${origin || "unknown"}`));
-      },
+      origin: true,
       credentials: true,
+      allowedHeaders: ["Content-Type", "Authorization", "ngrok-skip-browser-warning"],
     },
     // Path defaults to /socket.io — match on the client.
     serveClient: false,
