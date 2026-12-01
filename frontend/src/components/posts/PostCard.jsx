@@ -18,6 +18,7 @@ import { postsApi, subscriptionApi } from "../../api/client";
 import { toastShown } from "../../features/ui/toastSlice";
 import FollowButton from "../FollowButton";
 import CreatorSubscriptionModal from "../subscription/CreatorSubscriptionModal";
+import DeletePostModal from "./DeletePostModal";
 
 const timeAgo = (iso) => {
   if (!iso) return "recently";
@@ -45,7 +46,7 @@ const copyToClipboard = async (text) => {
   return ok;
 };
 
-function PostCard({ post, onChange, onTagClick, isBookmarked: initialBookmarked, onBookmarkToggle }) {
+function PostCard({ post, onChange, onDelete, onTagClick, isBookmarked: initialBookmarked, onBookmarkToggle }) {
   const dispatch = useDispatch();
   const { token, user } = useSelector((state) => state.auth);
 
@@ -72,6 +73,9 @@ function PostCard({ post, onChange, onTagClick, isBookmarked: initialBookmarked,
   const [creatorSub, setCreatorSub] = useState(null);
   const [isUnlockedLocally, setIsUnlockedLocally] = useState(false);
   const [freshPost, setFreshPost] = useState(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingPost, setDeletingPost] = useState(false);
+  const [isDeleted, setIsDeleted] = useState(false);
 
   const [bookmarked, setBookmarked] = useState(() => {
     if (initialBookmarked !== undefined) return initialBookmarked;
@@ -433,6 +437,31 @@ function PostCard({ post, onChange, onTagClick, isBookmarked: initialBookmarked,
     }
   };
 
+  const canDeleteOwnPost = isOwnPost && user?.role?.toLowerCase() === "creator";
+
+  const handleDeletePost = async () => {
+    if (!token || deletingPost) return;
+    setDeletingPost(true);
+    try {
+      await postsApi.remove(token, currentPost.id);
+      setConfirmDeleteOpen(false);
+      setIsDeleted(true);
+      onDelete?.(currentPost.id);
+      dispatch(toastShown({ type: "success", message: "Post deleted" }));
+    } catch (err) {
+      dispatch(
+        toastShown({
+          type: "error",
+          message: err.response?.data?.message || "Could not delete post.",
+        })
+      );
+    } finally {
+      setDeletingPost(false);
+    }
+  };
+
+  if (isDeleted) return null;
+
   // Video or Image detection with localStorage vault video fallback
   const storedVideos = (() => {
     try {
@@ -592,6 +621,20 @@ function PostCard({ post, onChange, onTagClick, isBookmarked: initialBookmarked,
                     <FiUser className="w-3.5 h-3.5 text-pink-400" />
                     <span>View Profile</span>
                   </Link>
+                )}
+
+                {canDeleteOwnPost && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreMenu(false);
+                      setConfirmDeleteOpen(true);
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs font-semibold rounded-xl text-red-500 hover:bg-red-500/10 flex items-center gap-2 transition cursor-pointer"
+                  >
+                    <FiTrash2 className="w-3.5 h-3.5" />
+                    <span>Delete Post</span>
+                  </button>
                 )}
               </div>
             )}
@@ -876,6 +919,12 @@ function PostCard({ post, onChange, onTagClick, isBookmarked: initialBookmarked,
           }}
         />
       )}
+      <DeletePostModal
+        isOpen={confirmDeleteOpen}
+        deleting={deletingPost}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleDeletePost}
+      />
     </article>
   );
 }

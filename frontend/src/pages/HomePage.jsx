@@ -215,6 +215,11 @@ function HomePage() {
     );
   }, []);
 
+  const handlePostDeleted = useCallback((postId) => {
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    setTotalPosts((prev) => Math.max(0, prev - 1));
+  }, []);
+
   // Trigger Share Modal
   const handleShareClick = useCallback((post) => {
     const postUrl = `${window.location.origin}/posts/${post.id}`;
@@ -516,6 +521,7 @@ function HomePage() {
                     isBookmarked={bookmarkedPostIds.includes(post.id)}
                     onBookmarkToggle={handleToggleBookmark}
                     onTagClick={(tag) => setSelectedTag(tag)}
+                    onDelete={handlePostDeleted}
                   />
                 ))}
               </div>

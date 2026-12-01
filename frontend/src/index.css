@@ -1160,6 +1160,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .profile-panel-title {
@@ -1254,6 +1255,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .profile-panel-link {
@@ -1566,6 +1568,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .profile-panel-title {
@@ -1611,6 +1614,7 @@ textarea {
   background: linear-gradient(135deg, #8d5bff 0%, #6b8cff 100%);
   border: none;
   box-shadow: 0 10px 26px rgba(141, 91, 255, 0.35);
+  flex-shrink: 0;
 }
 
 .profile-panel-user::after {
@@ -1684,6 +1688,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .profile-panel-link {
@@ -1737,6 +1742,7 @@ textarea {
   gap: 10px;
   padding-top: 14px;
   border-top: 1px solid var(--border-main);
+  flex-shrink: 0;
 }
 
 .profile-panel-action {

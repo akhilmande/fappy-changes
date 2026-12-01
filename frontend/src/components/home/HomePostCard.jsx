@@ -21,6 +21,7 @@ import { IoSparkles } from "react-icons/io5";
 import { postsApi, subscriptionApi } from "../../api/client";
 import { toastShown } from "../../features/ui/toastSlice";
 import CreatorSubscriptionModal from "../subscription/CreatorSubscriptionModal";
+import DeletePostModal from "../posts/DeletePostModal";
 
 const formatTimeAgo = (isoDate) => {
   if (!isoDate) return "Recently";
@@ -40,6 +41,7 @@ function HomePostCard({
   isBookmarked = false,
   onBookmarkToggle,
   onTagClick,
+  onDelete,
 }) {
   const dispatch = useDispatch();
   const { token, user } = useSelector((state) => state.auth);
@@ -66,6 +68,9 @@ function HomePostCard({
   const [creatorSub, setCreatorSub] = useState(null);
   const [isUnlockedLocally, setIsUnlockedLocally] = useState(false);
   const [freshPost, setFreshPost] = useState(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingPost, setDeletingPost] = useState(false);
+  const [isDeleted, setIsDeleted] = useState(false);
 
   const moreMenuRef = useRef(null);
 
@@ -370,6 +375,31 @@ function HomePostCard({
     setShowMoreMenu(false);
   };
 
+  const canDeleteOwnPost = isOwnPost && user?.role?.toLowerCase() === "creator";
+
+  const handleDeletePost = async () => {
+    if (!token || deletingPost) return;
+    setDeletingPost(true);
+    try {
+      await postsApi.remove(token, currentPost.id);
+      setConfirmDeleteOpen(false);
+      setIsDeleted(true);
+      onDelete?.(currentPost.id);
+      dispatch(toastShown({ type: "success", message: "Post deleted" }));
+    } catch (err) {
+      dispatch(
+        toastShown({
+          type: "error",
+          message: err.response?.data?.message || "Could not delete post.",
+        })
+      );
+    } finally {
+      setDeletingPost(false);
+    }
+  };
+
+  if (isDeleted) return null;
+
   // Render clickable hashtags
   const renderCaption = (text) => {
     if (!text) return null;
@@ -500,6 +530,20 @@ function HomePostCard({
                   <FiUser className="w-3.5 h-3.5 text-pink-400" />
                   <span>View Profile</span>
                 </Link>
+              )}
+
+              {canDeleteOwnPost && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setConfirmDeleteOpen(true);
+                  }}
+                  className="w-full text-left px-3 py-2 text-xs font-semibold rounded-xl text-red-500 hover:bg-red-500/10 flex items-center gap-2 transition cursor-pointer"
+                >
+                  <FiTrash2 className="w-3.5 h-3.5" />
+                  <span>Delete Post</span>
+                </button>
               )}
             </div>
           )}
@@ -872,6 +916,12 @@ function HomePostCard({
           }}
         />
       )}
+      <DeletePostModal
+        isOpen={confirmDeleteOpen}
+        deleting={deletingPost}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleDeletePost}
+      />
     </article>
   );
 }

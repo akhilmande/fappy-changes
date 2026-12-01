@@ -311,6 +311,10 @@ function CreatorPublicProfile() {
     );
   }, []);
 
+  const removePost = useCallback((postId) => {
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+  }, []);
+
   const mediaPosts = useMemo(
     () =>
       posts.filter(
@@ -728,6 +732,7 @@ function CreatorPublicProfile() {
                             },
                           }}
                           onChange={(patch) => patchPost(featuredPost.id, patch)}
+                          onDelete={removePost}
                         />
                       </div>
                     )}
@@ -753,6 +758,7 @@ function CreatorPublicProfile() {
                                 },
                               }}
                               onChange={(patch) => patchPost(post.id, patch)}
+                              onDelete={removePost}
                             />
                           ))}
                         </div>
@@ -801,6 +807,7 @@ function CreatorPublicProfile() {
                           },
                         }}
                         onChange={(patch) => patchPost(post.id, patch)}
+                        onDelete={removePost}
                       />
                     ))}
                   </div>

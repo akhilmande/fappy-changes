@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { postsApi } from "../api/client";
 import PostCard from "../components/posts/PostCard";
@@ -9,6 +9,7 @@ import PostCard from "../components/posts/PostCard";
 // media. Signed-out visitors are bounced to login by ProtectedRoute first.
 function PostView() {
   const { postId } = useParams();
+  const navigate = useNavigate();
   const token = useSelector((state) => state.auth.token);
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -49,7 +50,11 @@ function PostView() {
       ) : (
         post && (
           <>
-            <PostCard post={post} onChange={(patch) => setPost((p) => ({ ...p, ...patch }))} />
+            <PostCard
+              post={post}
+              onChange={(patch) => setPost((p) => ({ ...p, ...patch }))}
+              onDelete={() => navigate("/")}
+            />
             {post.creator?.id && (
               <p style={{ marginTop: 14, textAlign: "center" }}>
                 <Link to={`/creators/${post.creator.id}`} className="btn ghost-btn">
