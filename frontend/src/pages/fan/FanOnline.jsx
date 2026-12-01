@@ -100,8 +100,34 @@ function FanOnline() {
       );
     };
 
-    return subscribeSocketEvent("availability:update", handleAvailabilityUpdate);
-  }, []);
+    const unsubUpdate = subscribeSocketEvent("availability:update", handleAvailabilityUpdate);
+    // Resync snapshot on socket (re)connect so updates emitted during a page
+    // refresh's handshake window are never missed.
+    const unsubConnect = subscribeSocketEvent("connect", async () => {
+      try {
+        const res = await availabilityApi.online(token, { limit: 100 });
+        const onlines = res.data?.data?.creators || [];
+        const onlineStatusById = new Map(
+          onlines.map((c) => [c.userId || c.id, c.status || "online"])
+        );
+        setOnlineUserIds(new Set(onlineStatusById.keys()));
+        setAllCreators((prev) =>
+          prev.map((c) =>
+            onlineStatusById.has(c.userId)
+              ? { ...c, isOnline: true, status: onlineStatusById.get(c.userId) }
+              : { ...c, isOnline: false, status: "offline" }
+          )
+        );
+      } catch {
+        // best-effort resync
+      }
+    });
+
+    return () => {
+      unsubUpdate();
+      unsubConnect();
+    };
+  }, [token]);
 
   // Filter & search logic
   const filteredCreators = useMemo(() => {

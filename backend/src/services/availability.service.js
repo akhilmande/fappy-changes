@@ -4,11 +4,12 @@ import storage from "../utils/storage/s3.storage.js";
 import { key } from "../utils/rediskey.js";
 import ApiError from "../utils/apiError.js";
 import { haversineKm, hasCoords } from "../utils/geo.js";
+import { isUserConnected } from "../sockets/registry.js";
 
 // Heartbeat TTL governs how long a creator is considered "alive" without a
-// fresh ping. The frontend should heartbeat every ~30s; we expire at 60s so
-// one missed beat is tolerated.
-const HEARTBEAT_TTL_SECONDS = 60;
+// fresh ping. Browsers throttle background-tab intervals (often to >=60s), so
+// keep a 3-minute TTL and treat an active Socket.IO connection as alive.
+const HEARTBEAT_TTL_SECONDS = 180;
 
 // Allowed presence states (kept narrow on purpose — "offline" is implicit
 // when the lastSeen key is absent, so it isn't an enum value here).
@@ -31,8 +32,13 @@ const pruneMemoryPresence = () => {
   let removed = 0;
   for (const [uid, entry] of memoryPresence.entries()) {
     if (now >= entry.expiresAt) {
-      memoryPresence.delete(uid);
-      removed += 1;
+      if (isUserConnected(uid)) {
+        entry.lastSeenMs = now;
+        entry.expiresAt = now + HEARTBEAT_TTL_SECONDS * 1000;
+      } else {
+        memoryPresence.delete(uid);
+        removed += 1;
+      }
     }
   }
   return { scanned, removed };
@@ -76,16 +82,34 @@ const pruneStaleIds = async (userIds) => {
 
     const alive = [];
     const stale = [];
+    const stillSocketConnected = [];
     userIds.forEach((id, idx) => {
-      if (aliveFlags[idx]) alive.push(id);
-      else stale.push(id);
+      if (aliveFlags[idx]) {
+        alive.push(id);
+      } else if (isUserConnected(id)) {
+        alive.push(id);
+        stillSocketConnected.push(id);
+      } else {
+        stale.push(id);
+      }
     });
 
+    if (stillSocketConnected.length) {
+      const nowStr = Date.now().toString();
+      await Promise.all(
+        stillSocketConnected.map((id) =>
+          redisClient
+            .set(lastSeenKey(id), nowStr, { EX: HEARTBEAT_TTL_SECONDS })
+            .catch(() => { })
+        )
+      );
+    }
+
     if (stale.length) {
-      await redisClient.sRem(onlineSetKey(), stale).catch(() => {});
+      await redisClient.sRem(onlineSetKey(), stale).catch(() => { });
       // Status keys typically expire on their own TTL, but if a stale entry slipped
       // through somehow we explicitly clean it up to avoid drift.
-      await Promise.all(stale.map((id) => redisClient.del(statusKey(id)).catch(() => {})));
+      await Promise.all(stale.map((id) => redisClient.del(statusKey(id)).catch(() => { })));
     }
     return alive;
   } catch (err) {
@@ -141,9 +165,9 @@ export const setCreatorOnline = async (userId) => {
 
     await redisClient.set(lastSeenKey(userId), Date.now().toString(), {
       EX: HEARTBEAT_TTL_SECONDS,
-    }).catch(() => {});
-    await redisClient.set(statusKey(userId), nextStatus, { EX: HEARTBEAT_TTL_SECONDS }).catch(() => {});
-    await redisClient.sAdd(onlineSetKey(), userId).catch(() => {});
+    }).catch(() => { });
+    await redisClient.set(statusKey(userId), nextStatus, { EX: HEARTBEAT_TTL_SECONDS }).catch(() => { });
+    await redisClient.sAdd(onlineSetKey(), userId).catch(() => { });
     return { userId, status: nextStatus, ttlSeconds: HEARTBEAT_TTL_SECONDS };
   } catch (err) {
     console.error("[availability] setCreatorOnline warning:", err.message);
@@ -156,9 +180,9 @@ export const setCreatorOffline = async (userId) => {
   memoryPresence.delete(userId);
   if (!redisClient.isOpen) return { userId };
   try {
-    await redisClient.sRem(onlineSetKey(), userId).catch(() => {});
-    await redisClient.del(lastSeenKey(userId)).catch(() => {});
-    await redisClient.del(statusKey(userId)).catch(() => {});
+    await redisClient.sRem(onlineSetKey(), userId).catch(() => { });
+    await redisClient.del(lastSeenKey(userId)).catch(() => { });
+    await redisClient.del(statusKey(userId)).catch(() => { });
   } catch (err) {
     console.error("[availability] setCreatorOffline warning:", err.message);
   }
@@ -186,9 +210,9 @@ export const setCreatorStatus = async (userId, status) => {
     // Setting a status implies the creator is alive — refresh lastSeen too.
     await redisClient.set(lastSeenKey(userId), Date.now().toString(), {
       EX: HEARTBEAT_TTL_SECONDS,
-    }).catch(() => {});
-    await redisClient.set(statusKey(userId), status, { EX: HEARTBEAT_TTL_SECONDS }).catch(() => {});
-    await redisClient.sAdd(onlineSetKey(), userId).catch(() => {});
+    }).catch(() => { });
+    await redisClient.set(statusKey(userId), status, { EX: HEARTBEAT_TTL_SECONDS }).catch(() => { });
+    await redisClient.sAdd(onlineSetKey(), userId).catch(() => { });
   } catch (err) {
     console.error("[availability] setCreatorStatus warning:", err.message);
   }
@@ -315,8 +339,8 @@ export const isCreatorOnline = async (userId) => {
     ]);
 
     if (!lastSeenRaw) {
-      await redisClient.sRem(onlineSetKey(), userId).catch(() => {});
-      await redisClient.del(statusKey(userId)).catch(() => {});
+      await redisClient.sRem(onlineSetKey(), userId).catch(() => { });
+      await redisClient.del(statusKey(userId)).catch(() => { });
       return { userId, isOnline: false, status: "offline", lastSeen: null };
     }
 
