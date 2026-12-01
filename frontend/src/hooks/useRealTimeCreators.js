@@ -97,7 +97,12 @@ export function useRealTimeCreators(token, filterMode = "all", options = {}) {
       });
     };
 
-    return subscribeSocketEvent("availability:update", handleUpdate);
+    const unsubUpdate = subscribeSocketEvent("availability:update", handleUpdate);
+    const unsubConnect = subscribeSocketEvent("connect", fetchData);
+    return () => {
+      unsubUpdate();
+      unsubConnect();
+    };
   }, [filterMode, fetchData]);
 
   return { creators, loading, error, refresh: fetchData };

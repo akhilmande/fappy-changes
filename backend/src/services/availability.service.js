@@ -97,11 +97,12 @@ const pruneStaleIds = async (userIds) => {
     if (stillSocketConnected.length) {
       const nowStr = Date.now().toString();
       await Promise.all(
-        stillSocketConnected.map((id) =>
+        stillSocketConnected.flatMap((id) => [
           redisClient
             .set(lastSeenKey(id), nowStr, { EX: HEARTBEAT_TTL_SECONDS })
-            .catch(() => {})
-        )
+            .catch(() => {}),
+          redisClient.expire(statusKey(id), HEARTBEAT_TTL_SECONDS).catch(() => {}),
+        ])
       );
     }
 
@@ -118,19 +119,60 @@ const pruneStaleIds = async (userIds) => {
   }
 };
 
-export const getAliveOnlineSet = async () => {
+const getActiveLiveHostIds = async (knownAliveSet) => {
   try {
+    const liveCalls = await prisma.call.findMany({
+      where: { callType: "LIVESTREAM", status: "LIVE" },
+      select: { callerId: true },
+    });
+    // Only surface hosts who are in the presence store or currently hold an
+    // active socket connection so orphaned DB rows from a crash can't leak.
+    return liveCalls
+      .map((c) => c.callerId)
+      .filter((id) => knownAliveSet.has(id) || isUserConnected(id));
+  } catch {
+    return [];
+  }
+};
+
+// Returns Map<userId, status> for all currently online/in_call/streaming
+// creators, combining presence storage with active LIVE streams in Postgres.
+export const getOnlineStatusMap = async () => {
+  try {
+    const statusMap = new Map();
+
     if (!redisClient.isOpen) {
       pruneMemoryPresence();
-      return new Set(memoryPresence.keys());
+      for (const [uid, entry] of memoryPresence.entries()) {
+        statusMap.set(uid, VALID_STATUSES.has(entry.status) ? entry.status : STATUS.ONLINE);
+      }
+    } else {
+      const ids = await redisClient.sMembers(onlineSetKey());
+      const aliveIds = await pruneStaleIds(ids);
+      if (aliveIds.length) {
+        const statuses = await Promise.all(
+          aliveIds.map((id) => redisClient.get(statusKey(id)).catch(() => null))
+        );
+        aliveIds.forEach((id, idx) => {
+          const st = statuses[idx];
+          statusMap.set(id, st && VALID_STATUSES.has(st) ? st : STATUS.ONLINE);
+        });
+      }
     }
-    const ids = await redisClient.sMembers(onlineSetKey());
-    const aliveIds = await pruneStaleIds(ids);
-    return new Set(aliveIds);
+
+    const liveHosts = await getActiveLiveHostIds(new Set(statusMap.keys()));
+    liveHosts.forEach((id) => statusMap.set(id, STATUS.STREAMING));
+
+    return statusMap;
   } catch (err) {
-    console.error("[availability] getAliveOnlineSet warning:", err.message);
-    return new Set();
+    console.error("[availability] getOnlineStatusMap warning:", err.message);
+    return new Map();
   }
+};
+
+export const getAliveOnlineSet = async () => {
+  const statusMap = await getOnlineStatusMap();
+  return new Set(statusMap.keys());
 };
 
 // Heartbeat: marks a creator as ONLINE (default state) and refreshes TTL.
@@ -224,19 +266,8 @@ export const setCreatorStatus = async (userId, status) => {
 // Creators without stored coordinates sort to the end with distanceKm: null.
 export const getOnlineCreatorsWithProfile = async ({ limit = 50, gender, lat, lng } = {}) => {
   try {
-    let aliveIds = [];
-    let statusByUserId = {};
-
-    if (!redisClient.isOpen) {
-      pruneMemoryPresence();
-      aliveIds = [...memoryPresence.keys()];
-      statusByUserId = Object.fromEntries(
-        aliveIds.map((id) => [id, memoryPresence.get(id)?.status || STATUS.ONLINE])
-      );
-    } else {
-      const ids = await redisClient.sMembers(onlineSetKey());
-      aliveIds = await pruneStaleIds(ids);
-    }
+    const statusMap = await getOnlineStatusMap();
+    const aliveIds = [...statusMap.keys()];
 
     if (!aliveIds.length) return { total: 0, creators: [] };
 
@@ -252,16 +283,6 @@ export const getOnlineCreatorsWithProfile = async ({ limit = 50, gender, lat, ln
       select: PUBLIC_PROFILE_FIELDS,
     });
 
-    if (redisClient.isOpen) {
-      // Decorate with current status so the UI can show "Live" badges etc.
-      const statuses = await Promise.all(
-        creators.map((c) => redisClient.get(statusKey(c.userId)).catch(() => null))
-      );
-      statusByUserId = Object.fromEntries(
-        creators.map((c, idx) => [c.userId, statuses[idx] || STATUS.ONLINE])
-      );
-    }
-
     const viewerHasCoords = hasCoords(lat, lng);
 
     let decorated = await Promise.all(
@@ -276,7 +297,7 @@ export const getOnlineCreatorsWithProfile = async ({ limit = 50, gender, lat, ln
         return {
           ...rest,
           profilePicture: await storage.resolvePictureRef(rest.profilePicture),
-          status: statusByUserId[c.userId] || STATUS.ONLINE,
+          status: statusMap.get(c.userId) || STATUS.ONLINE,
           distanceKm,
         };
       })
@@ -302,55 +323,33 @@ export const getOnlineCreatorsWithProfile = async ({ limit = 50, gender, lat, ln
 };
 
 export const getOnlineCount = async () => {
-  try {
-    if (!redisClient.isOpen) {
-      pruneMemoryPresence();
-      return memoryPresence.size;
-    }
-    const ids = await redisClient.sMembers(onlineSetKey());
-    const aliveIds = await pruneStaleIds(ids);
-    return aliveIds.length;
-  } catch (err) {
-    console.error("[availability] getOnlineCount warning:", err.message);
-    return 0;
-  }
+  const statusMap = await getOnlineStatusMap();
+  return statusMap.size;
 };
 
 // Returns the full status object for one creator. `isOnline=false` when the
 // lastSeen key has expired — caller should treat status=null as "offline".
 export const isCreatorOnline = async (userId) => {
   try {
-    if (!redisClient.isOpen) {
-      pruneMemoryPresence();
-      const entry = memoryPresence.get(userId);
-      if (!entry) {
-        return { userId, isOnline: false, status: "offline", lastSeen: null };
-      }
-      return {
-        userId,
-        isOnline: true,
-        status: VALID_STATUSES.has(entry.status) ? entry.status : STATUS.ONLINE,
-        lastSeen: new Date(entry.lastSeenMs).toISOString(),
-      };
-    }
-    const [lastSeenRaw, statusRaw] = await Promise.all([
-      redisClient.get(lastSeenKey(userId)).catch(() => null),
-      redisClient.get(statusKey(userId)).catch(() => null),
-    ]);
-
-    if (!lastSeenRaw) {
-      await redisClient.sRem(onlineSetKey(), userId).catch(() => {});
-      await redisClient.del(statusKey(userId)).catch(() => {});
+    const statusMap = await getOnlineStatusMap();
+    const status = statusMap.get(userId);
+    if (!status) {
       return { userId, isOnline: false, status: "offline", lastSeen: null };
     }
 
-    const lastSeenMs = Number(lastSeenRaw);
-    return {
-      userId,
-      isOnline: true,
-      status: statusRaw && VALID_STATUSES.has(statusRaw) ? statusRaw : STATUS.ONLINE,
-      lastSeen: Number.isFinite(lastSeenMs) ? new Date(lastSeenMs).toISOString() : null,
-    };
+    let lastSeen = null;
+    if (!redisClient.isOpen) {
+      const entry = memoryPresence.get(userId);
+      lastSeen = entry ? new Date(entry.lastSeenMs).toISOString() : new Date().toISOString();
+    } else {
+      const lastSeenRaw = await redisClient.get(lastSeenKey(userId)).catch(() => null);
+      const lastSeenMs = Number(lastSeenRaw);
+      lastSeen = Number.isFinite(lastSeenMs) && lastSeenMs > 0
+        ? new Date(lastSeenMs).toISOString()
+        : new Date().toISOString();
+    }
+
+    return { userId, isOnline: true, status, lastSeen };
   } catch (err) {
     console.error("[availability] isCreatorOnline warning:", err.message);
     return { userId, isOnline: false, status: "offline", lastSeen: null };

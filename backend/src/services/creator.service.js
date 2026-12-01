@@ -4,6 +4,7 @@ import storage from "../utils/storage/s3.storage.js";
 import { haversineKm, hasCoords } from "../utils/geo.js";
 import {
   getAliveOnlineSet,
+  getOnlineStatusMap,
   isCreatorOnline,
 } from "./availability.service.js";
 import { getFollowState, followedCreatorIds } from "./follow.service.js";
@@ -156,7 +157,7 @@ export const listCreators = async ({ page = 1, limit = 20, onboarded, requesterI
   const where = onboarded === undefined ? {} : { isOnboarded: onboarded };
   const skip = (page - 1) * limit;
 
-  const [total, creators, onlineSet] = await Promise.all([
+  const [total, creators, onlineStatusMap] = await Promise.all([
     prisma.creatorProfile.count({ where }),
     prisma.creatorProfile.findMany({
       where,
@@ -165,7 +166,7 @@ export const listCreators = async ({ page = 1, limit = 20, onboarded, requesterI
       orderBy: { createdAt: "desc" },
       select: PUBLIC_PROFILE_FIELDS,
     }),
-    getAliveOnlineSet(),
+    getOnlineStatusMap(),
   ]);
 
   // Follower counts for this page only — one grouped query, not one per card.
@@ -185,7 +186,8 @@ export const listCreators = async ({ page = 1, limit = 20, onboarded, requesterI
   const decorated = await Promise.all(
     creators.map(async (c) => ({
       ...(await attachResolvedProfilePicture(c)),
-      isOnline: onlineSet.has(c.userId),
+      isOnline: onlineStatusMap.has(c.userId),
+      status: onlineStatusMap.get(c.userId) ?? "offline",
       followerCount: followerCounts.get(c.userId) ?? 0,
       // Only meaningful for a signed-in requester; false for anonymous listing.
       following: followedSet.has(c.userId),
