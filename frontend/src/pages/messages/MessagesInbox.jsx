@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { chatApi, availabilityApi } from "../../api/client";
-import { getSocket } from "../../services/socket";
+import { subscribeSocketEvent } from "../../services/socket";
 import {
   conversationsLoaded,
   dmStatusSet,
@@ -76,18 +76,12 @@ function MessagesInbox() {
 
     fetchOnline();
     const interval = setInterval(fetchOnline, 20000);
-
-    const socket = getSocket();
-    if (socket) {
-      socket.on("availability:update", fetchOnline);
-    }
+    const unsubscribeSocket = subscribeSocketEvent("availability:update", fetchOnline);
 
     return () => {
       cancelled = true;
       clearInterval(interval);
-      if (socket) {
-        socket.off("availability:update", fetchOnline);
-      }
+      unsubscribeSocket();
     };
   }, [token]);
 

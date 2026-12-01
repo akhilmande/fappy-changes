@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate, Outlet, NavLink } from "react-router-dom";
 import { creatorApi, availabilityApi, callsApi, usersApi } from "../api/client";
-import { getSocket } from "../services/socket";
+import { subscribeSocketEvent } from "../services/socket";
 import { logout, fetchCurrentUser } from "../features/auth/authSlice";
 import { validateAvatarFile, AVATAR_ACCEPT } from "../utils/avatarFile";
 import { getCurrentLocation } from "../utils/geolocation";
@@ -119,8 +119,6 @@ function CreatorDashboard() {
   // so the dashboard number updates without a manual refresh.
   useEffect(() => {
     if (!token || !profile?.isOnboarded) return undefined;
-    const socket = getSocket();
-    if (!socket) return undefined;
 
     const refreshOnline = async () => {
       try {
@@ -135,8 +133,7 @@ function CreatorDashboard() {
       }
     };
 
-    socket.on("availability:update", refreshOnline);
-    return () => socket.off("availability:update", refreshOnline);
+    return subscribeSocketEvent("availability:update", refreshOnline);
   }, [token, profile]);
 
   // Re-fetch call history + earnings. Used for the live updates below so the
@@ -163,17 +160,13 @@ function CreatorDashboard() {
 
   // Live refresh #2: terminal call signals (peer hang-up / rejected / cancelled).
   useEffect(() => {
-    const socket = getSocket();
-    if (!socket) return undefined;
     const onCallConcluded = () => refreshCallHistory();
-    socket.on("call:ended", onCallConcluded);
-    socket.on("call:rejected", onCallConcluded);
-    socket.on("call:cancelled", onCallConcluded);
-    return () => {
-      socket.off("call:ended", onCallConcluded);
-      socket.off("call:rejected", onCallConcluded);
-      socket.off("call:cancelled", onCallConcluded);
-    };
+    const unsubs = [
+      subscribeSocketEvent("call:ended", onCallConcluded),
+      subscribeSocketEvent("call:rejected", onCallConcluded),
+      subscribeSocketEvent("call:cancelled", onCallConcluded),
+    ];
+    return () => unsubs.forEach((unsub) => unsub());
   }, [refreshCallHistory]);
 
   const handleChange = (event) => {

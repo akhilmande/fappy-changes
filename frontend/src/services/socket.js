@@ -41,6 +41,27 @@ export const onSocketInstanceChange = (fn) => {
   return () => instanceListeners.delete(fn);
 };
 
+// Attaches `handler` to `event` on the active socket and automatically rebinds
+// whenever connectSocket/disconnectSocket replaces the singleton instance.
+// Needed because views can mount before fetchCurrentUser() resolves and creates
+// the socket, so a one-shot getSocket() check on mount would see null.
+export const subscribeSocketEvent = (event, handler) => {
+  let bound = null;
+  const bind = (instance) => {
+    if (bound === instance) return;
+    bound?.off(event, handler);
+    bound = instance;
+    bound?.on(event, handler);
+  };
+
+  bind(socket);
+  const stopWatching = onSocketInstanceChange(bind);
+  return () => {
+    stopWatching();
+    bind(null);
+  };
+};
+
 export const getSocket = () => socket;
 
 export const connectSocket = (token) => {

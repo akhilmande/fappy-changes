@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { useSelector } from "react-redux";
 import { useOutletContext, Link } from "react-router-dom";
 import { creatorApi, availabilityApi } from "../../api/client";
-import { getSocket } from "../../services/socket";
+import { subscribeSocketEvent } from "../../services/socket";
 import CreatorDiscoveryCard from "../../components/CreatorDiscoveryCard";
 import FeaturedCreatorCard from "../../components/FeaturedCreatorCard";
 import {
@@ -71,9 +71,6 @@ function FanOnline() {
 
   // Real-time socket presence sync
   useEffect(() => {
-    const socket = getSocket();
-    if (!socket) return;
-
     const handleAvailabilityUpdate = ({ userId, isOnline, status }) => {
       setOnlineUserIds((prev) => {
         const next = new Set(prev);
@@ -93,10 +90,7 @@ function FanOnline() {
       );
     };
 
-    socket.on("availability:update", handleAvailabilityUpdate);
-    return () => {
-      socket.off("availability:update", handleAvailabilityUpdate);
-    };
+    return subscribeSocketEvent("availability:update", handleAvailabilityUpdate);
   }, []);
 
   // Filter & search logic

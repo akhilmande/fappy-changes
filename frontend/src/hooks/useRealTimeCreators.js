@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { getSocket } from "../services/socket";
+import { subscribeSocketEvent } from "../services/socket";
 import { creatorApi, availabilityApi } from "../api/client";
 
 /**
@@ -59,9 +59,6 @@ export function useRealTimeCreators(token, filterMode = "all", options = {}) {
   }, [fetchData]);
 
   useEffect(() => {
-    const socket = getSocket();
-    if (!socket) return undefined;
-
     const handleUpdate = ({ userId, status, isOnline }) => {
       setCreators((prev) => {
         // Find the creator in the list
@@ -100,10 +97,7 @@ export function useRealTimeCreators(token, filterMode = "all", options = {}) {
       });
     };
 
-    socket.on("availability:update", handleUpdate);
-    return () => {
-      socket.off("availability:update", handleUpdate);
-    };
+    return subscribeSocketEvent("availability:update", handleUpdate);
   }, [filterMode, fetchData]);
 
   return { creators, loading, error, refresh: fetchData };
