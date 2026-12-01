@@ -65,6 +65,7 @@ function CreatorListCard({ creator, actionText }) {
   };
 
   const handleConfirmCall = async (selectedType = "PRIVATE_CALL") => {
+    setShowCallModal(false);
     try {
       const { data } = await callsApi.initiate(token, {
         callType: selectedType,
@@ -88,6 +89,7 @@ function CreatorListCard({ creator, actionText }) {
           callId: call.id,
           calleeUserId: creator.userId,
           callerName: user?.name || "A viewer",
+          callType: selectedType,
         });
       } catch (err) {
         await callsApi.updateStatus(token, call.id, "MISSED").catch(() => null);

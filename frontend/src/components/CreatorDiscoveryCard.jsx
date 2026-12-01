@@ -70,6 +70,7 @@ function CreatorDiscoveryCard({ creator, isOnline: propIsOnline }) {
   };
 
   const handleConfirmCall = async (selectedType = "PRIVATE_CALL") => {
+    setShowCallModal(false);
 
     try {
       const { data } = await callsApi.initiate(token, {

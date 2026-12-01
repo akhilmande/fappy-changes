@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useSelector, useDispatch } from "react-redux";
 import {
   FiPhone,
@@ -44,9 +45,11 @@ function PrivateCallSelectionModal({
     }
   }, [isOpen, initialCallType, token, dispatch]);
 
+  const creatorUserId = creator?.userId || creator?.id;
+
   // Fetch verified rates from backend if creator profile data is partial
   useEffect(() => {
-    if (!isOpen || !creator?.id) return;
+    if (!isOpen || !creatorUserId) return;
     let cancelled = false;
 
     if (creator.ratePerMinute != null && creator.audioRatePerMinute != null) {
@@ -59,7 +62,7 @@ function PrivateCallSelectionModal({
 
     setLoadingRates(true);
     creatorApi
-      .publicProfile(token, creator.id)
+      .publicProfile(token, creatorUserId)
       .then(({ data }) => {
         if (!cancelled && data?.data) {
           setRates({
@@ -84,7 +87,7 @@ function PrivateCallSelectionModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, creator, token]);
+  }, [isOpen, creator, creatorUserId, token]);
 
   if (!isOpen || !creator) return null;
 
@@ -146,13 +149,15 @@ function PrivateCallSelectionModal({
     onConfirm(selectedType);
   };
 
-  const creatorName = creator.name || "Creator";
+  const creatorName = creator.name || creator.user?.name || "Creator";
   const avatarUrl =
     creator.avatarUrl ||
     creator.profilePicture ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(creatorName)}&background=8d5bff&color=fff`;
 
-  return (
+  // Portal to document.body so parent card hover transforms / overflow-hidden
+  // (e.g. CreatorDiscoveryCard on desktop /fan/online) can't clip `fixed inset-0`.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
       role="dialog"
@@ -358,7 +363,8 @@ function PrivateCallSelectionModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
