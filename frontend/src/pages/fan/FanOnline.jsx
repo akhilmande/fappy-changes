@@ -44,19 +44,29 @@ function FanOnline() {
         availabilityApi.online(token, { limit: 100 }),
       ]);
 
+      const onlines =
+        onlineRes.status === "fulfilled"
+          ? onlineRes.value.data?.data?.creators || []
+          : [];
+      const onlineStatusById = new Map(
+        onlines.map((c) => [c.userId || c.id, c.status || "online"])
+      );
+      setOnlineUserIds(new Set(onlineStatusById.keys()));
+
       if (listRes.status === "fulfilled") {
         const list = listRes.value.data?.data?.creators || [];
-        setAllCreators(list);
+        setAllCreators(
+          list.map((c) =>
+            onlineStatusById.has(c.userId)
+              ? { ...c, isOnline: true, status: onlineStatusById.get(c.userId) }
+              : c
+          )
+        );
       }
 
       if (topRes.status === "fulfilled") {
         const tops = topRes.value.data?.data?.creators || [];
         setTopCreators(tops);
-      }
-
-      if (onlineRes.status === "fulfilled") {
-        const onlines = onlineRes.value.data?.data?.creators || [];
-        setOnlineUserIds(new Set(onlines.map((c) => c.userId || c.id)));
       }
     } catch {
       setError("Failed to load creators. Please try again.");
