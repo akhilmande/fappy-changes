@@ -181,8 +181,8 @@ const useAgoraCall = () => {
             err.code === "DEVICE_NOT_FOUND"
               ? "No camera found — joining as audio-only"
               : err.code === "NOT_READABLE"
-                ? "Camera is in use by another app or browser — joining as audio-only"
-                : "Camera permission denied — joining as audio-only"
+              ? "Camera is in use by another app or browser — joining as audio-only"
+              : "Camera permission denied — joining as audio-only"
           );
           return [audioTrack, null];
         } catch (audioErr) {
