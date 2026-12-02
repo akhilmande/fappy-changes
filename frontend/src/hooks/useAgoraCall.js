@@ -3,6 +3,7 @@ import AgoraRTC from "agora-rtc-sdk-ng";
 import { useSelector } from "react-redux";
 import { callsApi } from "../api/client";
 import { joinChannelWithProxyFallback } from "../services/agoraJoin";
+import { flipAgoraVideoTrack } from "../services/agoraCamera";
 
 const APP_ID = import.meta.env.VITE_AGORA_APP_ID?.trim();
 
@@ -180,8 +181,8 @@ const useAgoraCall = () => {
             err.code === "DEVICE_NOT_FOUND"
               ? "No camera found — joining as audio-only"
               : err.code === "NOT_READABLE"
-              ? "Camera is in use by another app or browser — joining as audio-only"
-              : "Camera permission denied — joining as audio-only"
+                ? "Camera is in use by another app or browser — joining as audio-only"
+                : "Camera permission denied — joining as audio-only"
           );
           return [audioTrack, null];
         } catch (audioErr) {
@@ -340,62 +341,18 @@ const useAgoraCall = () => {
     setError(null);
 
     try {
-      const cameras = await AgoraRTC.getCameras().catch(() => []);
-      const activeId =
-        video.getMediaStreamTrack?.()?.getSettings?.()?.deviceId ||
-        currentCameraIdRef.current;
-
-      const labelPattern =
-        nextFacing === "environment"
-          ? /back|rear|environment/i
-          : /front|user|face/i;
-
-      let target = cameras.find(
-        (cam) => cam.deviceId !== activeId && labelPattern.test(cam.label || "")
-      );
-
-      if (!target && cameras.length > 1) {
-        const currentIdx = cameras.findIndex((cam) => cam.deviceId === activeId);
-        target = cameras[(currentIdx + 1) % cameras.length];
-      }
-
-      if (target && typeof video.setDevice === "function") {
-        try {
-          await video.setDevice(target.deviceId);
-          currentCameraIdRef.current = target.deviceId;
-          facingModeRef.current = nextFacing;
-          setCameraFacing(nextFacing);
-          return;
-        } catch {
-          // Fall through to facingMode track replacement if setDevice fails on mobile WebView.
-        }
-      }
-
-      // Fallback: replace the published video track using facingMode constraint.
-      const client = clientRef.current;
-      const newVideo = await AgoraRTC.createCameraVideoTrack({
+      const result = await flipAgoraVideoTrack({
+        client: clientRef.current,
+        videoTrack: video,
+        containerEl: localContainerRef.current,
+        currentCameraId: currentCameraIdRef.current,
+        nextFacing,
         encoderConfig: "480p_1",
-        facingMode: nextFacing,
       });
-
-      if (client) {
-        await client.unpublish(video).catch(() => null);
-      }
-      video.stop();
-      video.close();
-
-      localTracksRef.current.video = newVideo;
-      const settings = newVideo.getMediaStreamTrack?.()?.getSettings?.();
-      currentCameraIdRef.current = settings?.deviceId || null;
-      facingModeRef.current = nextFacing;
-      setCameraFacing(nextFacing);
-
-      if (localContainerRef.current) {
-        newVideo.play(localContainerRef.current);
-      }
-      if (client) {
-        await client.publish(newVideo);
-      }
+      localTracksRef.current.video = result.videoTrack;
+      currentCameraIdRef.current = result.cameraId;
+      facingModeRef.current = result.facing;
+      setCameraFacing(result.facing);
     } catch (err) {
       setError(`Unable to switch camera: ${err.message || "only one camera available"}`);
     } finally {

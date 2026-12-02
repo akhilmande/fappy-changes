@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import { callsApi } from "../api/client";
 import { getSocket, onSocketInstanceChange } from "../services/socket";
 import { joinChannelWithProxyFallback } from "../services/agoraJoin";
+import { flipAgoraVideoTrack } from "../services/agoraCamera";
 
 const APP_ID = import.meta.env.VITE_AGORA_APP_ID?.trim();
 
@@ -35,11 +36,15 @@ const useAgoraStream = () => {
   const operationIdRef = useRef(0);
   const previewTimerRef = useRef(null);
   const isPreviewRef = useRef(false);
+  const currentCameraIdRef = useRef(null);
+  const facingModeRef = useRef("user");
 
   const [viewerCount, setViewerCount] = useState(0);
   const [connectionState, setConnectionState] = useState("DISCONNECTED");
   const [error, setError] = useState(null);
   const [hostJoined, setHostJoined] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState("user");
+  const [switchingCamera, setSwitchingCamera] = useState(false);
   // Set when the browser blocks audio autoplay (very common for audience: the
   // remote audio track arrives in an async callback, outside the click that
   // started watching, so the browser refuses to auto-play sound). The UI shows
@@ -172,6 +177,10 @@ const useAgoraStream = () => {
     roleRef.current = null;
     setIsMuted(false);
     setIsCameraOff(false);
+    setCameraFacing("user");
+    setSwitchingCamera(false);
+    currentCameraIdRef.current = null;
+    facingModeRef.current = "user";
   }, []);
 
   const endStream = stopOrLeave;
@@ -212,6 +221,10 @@ const useAgoraStream = () => {
           { encoderConfig: "720p_1" }
         );
         localTracksRef.current = { audio: audioTrack, video: videoTrack };
+        const settings = videoTrack.getMediaStreamTrack?.()?.getSettings?.();
+        currentCameraIdRef.current = settings?.deviceId || null;
+        facingModeRef.current = settings?.facingMode === "environment" ? "environment" : "user";
+        setCameraFacing(facingModeRef.current);
         console.log("[agora HOST] created tracks — audio:", !!audioTrack,
           "enabled:", audioTrack?.enabled,
           "muted:", audioTrack?.muted,
@@ -366,6 +379,34 @@ const useAgoraStream = () => {
     }
   }, [isCameraOff]);
 
+  const flipCamera = useCallback(async () => {
+    const video = localTracksRef.current.video;
+    if (!video || isCameraOff || switchingCamera) return;
+
+    const nextFacing = facingModeRef.current === "user" ? "environment" : "user";
+    setSwitchingCamera(true);
+    setError(null);
+
+    try {
+      const result = await flipAgoraVideoTrack({
+        client: clientRef.current,
+        videoTrack: video,
+        containerEl: containerRef.current,
+        currentCameraId: currentCameraIdRef.current,
+        nextFacing,
+        encoderConfig: "720p_1",
+      });
+      localTracksRef.current.video = result.videoTrack;
+      currentCameraIdRef.current = result.cameraId;
+      facingModeRef.current = result.facing;
+      setCameraFacing(result.facing);
+    } catch (err) {
+      setError(`Unable to switch camera: ${err.message || "only one camera available"}`);
+    } finally {
+      setSwitchingCamera(false);
+    }
+  }, [isCameraOff, switchingCamera]);
+
   // Called from a real user gesture (tap the "enable sound" button). Replays
   // every remote user's audio track, which the browser now allows because we're
   // inside a click handler, then clears the blocked flag.
@@ -413,6 +454,9 @@ const useAgoraStream = () => {
     leaveStream,
     toggleAudio,
     toggleVideo,
+    flipCamera,
+    cameraFacing,
+    switchingCamera,
     isMuted,
     isCameraOff,
     containerRef,

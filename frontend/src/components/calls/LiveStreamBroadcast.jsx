@@ -31,7 +31,9 @@ import {
   FiExternalLink,
   FiMaximize2,
   FiMinimize2,
+  FiRefreshCw,
 } from "react-icons/fi";
+import { IoCameraReverseOutline } from "react-icons/io5";
 
 const formatLiveTime = (totalSeconds) => {
   const h = Math.floor(totalSeconds / 3600);
@@ -84,6 +86,9 @@ function LiveStreamBroadcast() {
     endStream,
     toggleAudio,
     toggleVideo,
+    flipCamera,
+    cameraFacing,
+    switchingCamera,
     isMuted,
     isCameraOff,
     containerRef,
@@ -436,6 +441,29 @@ function LiveStreamBroadcast() {
 
                       <button
                         type="button"
+                        onClick={flipCamera}
+                        disabled={isCameraOff || switchingCamera}
+                        className={`p-2.5 rounded-xl text-white transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                          cameraFacing === "environment"
+                            ? "bg-purple-600 hover:bg-purple-500"
+                            : "bg-white/15 hover:bg-white/25"
+                        }`}
+                        title={
+                          cameraFacing === "environment"
+                            ? "Switch to Front Camera"
+                            : "Switch to Back Camera"
+                        }
+                        aria-label="Switch front or back camera"
+                      >
+                        {switchingCamera ? (
+                          <FiRefreshCw className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <IoCameraReverseOutline className="w-4 h-4 text-cyan-300" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => setIsFullscreen(false)}
                         className="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
                         title="Exit Fullscreen"
@@ -483,39 +511,58 @@ function LiveStreamBroadcast() {
                 )}
               </button>
             ) : (
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-5 gap-1.5">
                 <button
                   type="button"
                   onClick={toggleAudio}
-                  className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-2xl text-xs font-bold border transition cursor-pointer ${
+                  className={`flex items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl text-[11px] font-bold border transition cursor-pointer ${
                     isMuted
                       ? "bg-rose-500/15 text-rose-500 border-rose-500/35"
                       : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)]"
                   }`}
                 >
-                  {isMuted ? <FiMicOff className="w-4 h-4" /> : <FiMic className="w-4 h-4" />}
+                  {isMuted ? <FiMicOff className="w-3.5 h-3.5" /> : <FiMic className="w-3.5 h-3.5" />}
                   <span>{isMuted ? "Unmute" : "Mic"}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={toggleVideo}
-                  className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-2xl text-xs font-bold border transition cursor-pointer ${
+                  className={`flex items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl text-[11px] font-bold border transition cursor-pointer ${
                     isCameraOff
                       ? "bg-rose-500/15 text-rose-500 border-rose-500/35"
                       : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)]"
                   }`}
                 >
-                  {isCameraOff ? <FiVideoOff className="w-4 h-4" /> : <FiVideo className="w-4 h-4" />}
-                  <span>{isCameraOff ? "Cam Off" : "Cam"}</span>
+                  {isCameraOff ? <FiVideoOff className="w-3.5 h-3.5" /> : <FiVideo className="w-3.5 h-3.5" />}
+                  <span>{isCameraOff ? "Off" : "Cam"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={flipCamera}
+                  disabled={isCameraOff || switchingCamera}
+                  className={`flex items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl text-[11px] font-bold border transition cursor-pointer disabled:opacity-40 ${
+                    cameraFacing === "environment"
+                      ? "bg-purple-500/15 text-purple-600 dark:text-purple-300 border-purple-500/40"
+                      : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)]"
+                  }`}
+                  title={cameraFacing === "environment" ? "Switch to Front Camera" : "Switch to Back Camera"}
+                >
+                  {switchingCamera ? (
+                    <FiRefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <IoCameraReverseOutline className="w-4 h-4 text-cyan-500" />
+                  )}
+                  <span>Flip</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setIsFullscreen(true)}
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-2xl text-xs font-bold bg-[var(--surface-main)] text-[var(--text-primary)] border border-[var(--border-main)] transition cursor-pointer"
+                  className="flex items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl text-[11px] font-bold bg-[var(--surface-main)] text-[var(--text-primary)] border border-[var(--border-main)] transition cursor-pointer"
                 >
-                  <FiMaximize2 className="w-4 h-4 text-purple-500" />
+                  <FiMaximize2 className="w-3.5 h-3.5 text-purple-500" />
                   <span>Full</span>
                 </button>
 
@@ -523,9 +570,9 @@ function LiveStreamBroadcast() {
                   type="button"
                   onClick={() => setShowEndModal(true)}
                   disabled={busy}
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-2xl text-xs font-bold bg-rose-600 text-white shadow-sm transition cursor-pointer disabled:opacity-60"
+                  className="flex items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl text-[11px] font-bold bg-rose-600 text-white shadow-sm transition cursor-pointer disabled:opacity-60"
                 >
-                  <FiSquare className="w-3.5 h-3.5 fill-white" />
+                  <FiSquare className="w-3 h-3 fill-white" />
                   <span>End</span>
                 </button>
               </div>
@@ -695,6 +742,26 @@ function LiveStreamBroadcast() {
                   <span>{isCameraOff ? "Turn Cam On" : "Turn Cam Off"}</span>
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={flipCamera}
+                disabled={!live || isCameraOff || switchingCamera}
+                className={`w-full flex items-center justify-center gap-2 p-2.5 rounded-2xl text-xs font-bold border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  cameraFacing === "environment"
+                    ? "bg-purple-500/15 text-purple-600 dark:text-purple-300 border-purple-500/40"
+                    : "bg-[var(--surface-soft)] text-[var(--text-primary)] border-[var(--border-main)] hover:bg-[var(--surface-pill)]"
+                }`}
+                title={cameraFacing === "environment" ? "Switch to Front Camera" : "Switch to Back Camera"}
+              >
+                {switchingCamera ? (
+                  <FiRefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <IoCameraReverseOutline className="w-4 h-4 text-cyan-500" />
+                )}
+                <span>
+                  {cameraFacing === "environment" ? "Switch to Front Camera" : "Switch to Back Camera"}
+                </span>
+              </button>
               {!live && (
                 <span className="text-2xs text-[var(--muted-text)] block text-center pt-0.5">
                   Device controls activate once stream begins
