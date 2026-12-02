@@ -13,8 +13,7 @@ import chatRoutes from "./routes/chat.routes.js";
 import userRoutes from "./routes/user.routes.js";
 import walletRoutes from "./routes/wallet.routes.js";
 import giftRoutes from "./routes/gift.routes.js";
-// TEMP: Payment gateway commented out for now
-// import paymentRoutes from "./routes/payment.routes.js";
+import paymentRoutes from "./routes/payment.routes.js";
 import subscriptionRoutes from "./routes/subscription.routes.js";
 import postRoutes from "./routes/post.routes.js";
 import followRoutes from "./routes/follow.routes.js";
@@ -90,8 +89,7 @@ app.use(`${API_BASE}/chat`, chatRoutes);
 app.use(`${API_BASE}/users`, userRoutes);
 app.use(`${API_BASE}/wallet`, walletRoutes);
 app.use(`${API_BASE}/gifts`, giftRoutes);
-// TEMP: Payment gateway commented out for now
-// app.use(`${API_BASE}/payments`, paymentRoutes);
+app.use(`${API_BASE}/payments`, paymentRoutes);
 app.use(`${API_BASE}/subscription`, subscriptionRoutes);
 app.use(`${API_BASE}/posts`, postRoutes);
 app.use(`${API_BASE}/follows`, followRoutes);

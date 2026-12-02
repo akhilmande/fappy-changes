@@ -132,36 +132,29 @@ export const createTopUpOrder = async ({ userId, points, mobile, redirectUrl }) 
     data: { userId, points, amount, status: "PENDING", gateway: "jetpe", gatewayOrderId: orderId },
   });
 
-  // TEMP: Jetpe payment gateway commented out for now
-  // let data;
-  // try {
-  //   data = await createJetpeOrder({ amount, mobile, orderId, redirectUrl });
-  // } catch (err) {
-  //   await prisma.paymentOrder.update({
-  //     where: { id: order.id },
-  //     data: { status: "FAILED", note: `Jetpe error: ${err.message}`.slice(0, 200) },
-  //   });
-  //   if (/token not configured/i.test(err.message || "")) {
-  //     throw new ApiError(500, "Payment gateway not configured");
-  //   }
-  //   throw new ApiError(502, err.body?.message || err.message || "Payment gateway unreachable");
-  // }
-  //
-  // if (!data?.status || !data?.result?.payment_url) {
-  //   await prisma.paymentOrder.update({
-  //     where: { id: order.id },
-  //     data: { status: "FAILED", note: (data?.message || "Gateway refused order").slice(0, 200) },
-  //   });
-  //   throw new ApiError(400, data?.message || "Failed to create payment order");
-  // }
-  //
-  // return { paymentUrl: data.result.payment_url, orderId, points, amount };
+  let data;
+  try {
+    data = await createJetpeOrder({ amount, mobile, orderId, redirectUrl });
+  } catch (err) {
+    await prisma.paymentOrder.update({
+      where: { id: order.id },
+      data: { status: "FAILED", note: `Jetpe error: ${err.message}`.slice(0, 200) },
+    });
+    if (/token not configured/i.test(err.message || "")) {
+      throw new ApiError(500, "Payment gateway not configured");
+    }
+    throw new ApiError(502, err.body?.message || err.message || "Payment gateway unreachable");
+  }
 
-  await prisma.paymentOrder.update({
-    where: { id: order.id },
-    data: { status: "FAILED", note: "Payment gateway temporarily disabled" },
-  });
-  throw new ApiError(503, "Payment gateway is temporarily disabled");
+  if (!data?.status || !data?.result?.payment_url) {
+    await prisma.paymentOrder.update({
+      where: { id: order.id },
+      data: { status: "FAILED", note: (data?.message || "Gateway refused order").slice(0, 200) },
+    });
+    throw new ApiError(400, data?.message || "Failed to create payment order");
+  }
+
+  return { paymentUrl: data.result.payment_url, orderId, points, amount };
 };
 
 // POST /payments/verify — called by the frontend after the gateway redirect.
@@ -184,14 +177,12 @@ export const verifyTopUpOrder = async ({ userId, orderId }) => {
     return { status: "FAILED", credited: false, purpose: order.purpose };
   }
 
-  // TEMP: Jetpe payment gateway commented out for now
-  // let data;
-  // try {
-  //   data = await checkJetpeOrderStatus(orderId);
-  // } catch {
-  //   throw new ApiError(502, "Payment gateway unreachable");
-  // }
-  throw new ApiError(503, "Payment gateway is temporarily disabled");
+  let data;
+  try {
+    data = await checkJetpeOrderStatus(orderId);
+  } catch {
+    throw new ApiError(502, "Payment gateway unreachable");
+  }
 
   // Jetpe envelope: { status: true|false, message?, result? }
   if (data.status === false || data.status === "ERROR") {
