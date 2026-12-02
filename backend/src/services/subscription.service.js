@@ -222,38 +222,45 @@ export const createSubscriptionOrder = async ({
     },
   });
 
-  let data;
-  try {
-    data = await createJetpeOrder({ amount, mobile, orderId, redirectUrl });
-  } catch (err) {
-    await prisma.paymentOrder.update({
-      where: { id: order.id },
-      data: { status: "FAILED", note: `Jetpe error: ${err.message}`.slice(0, 200) },
-    });
-    if (/token not configured/i.test(err.message || "")) {
-      throw new ApiError(500, "Payment gateway not configured");
-    }
-    throw new ApiError(502, err.body?.message || err.message || "Payment gateway unreachable");
-  }
+  // TEMP: Jetpe payment gateway commented out for now
+  // let data;
+  // try {
+  //   data = await createJetpeOrder({ amount, mobile, orderId, redirectUrl });
+  // } catch (err) {
+  //   await prisma.paymentOrder.update({
+  //     where: { id: order.id },
+  //     data: { status: "FAILED", note: `Jetpe error: ${err.message}`.slice(0, 200) },
+  //   });
+  //   if (/token not configured/i.test(err.message || "")) {
+  //     throw new ApiError(500, "Payment gateway not configured");
+  //   }
+  //   throw new ApiError(502, err.body?.message || err.message || "Payment gateway unreachable");
+  // }
+  //
+  // if (!data?.status || !data?.result?.payment_url) {
+  //   await prisma.paymentOrder.update({
+  //     where: { id: order.id },
+  //     data: { status: "FAILED", note: (data?.message || "Gateway refused order").slice(0, 200) },
+  //   });
+  //   throw new ApiError(400, data?.message || "Failed to create subscription order");
+  // }
+  //
+  // return {
+  //   paymentUrl: data.result.payment_url,
+  //   orderId,
+  //   creatorId: targetCreator ? targetCreator.id : null,
+  //   creatorName: targetCreator ? targetCreator.name : null,
+  //   planKey: plan.key,
+  //   planLabel: plan.label,
+  //   amount,
+  //   periodDays: plan.periodDays,
+  // };
 
-  if (!data?.status || !data?.result?.payment_url) {
-    await prisma.paymentOrder.update({
-      where: { id: order.id },
-      data: { status: "FAILED", note: (data?.message || "Gateway refused order").slice(0, 200) },
-    });
-    throw new ApiError(400, data?.message || "Failed to create subscription order");
-  }
-
-  return {
-    paymentUrl: data.result.payment_url,
-    orderId,
-    creatorId: targetCreator ? targetCreator.id : null,
-    creatorName: targetCreator ? targetCreator.name : null,
-    planKey: plan.key,
-    planLabel: plan.label,
-    amount,
-    periodDays: plan.periodDays,
-  };
+  await prisma.paymentOrder.update({
+    where: { id: order.id },
+    data: { status: "FAILED", note: "Payment gateway temporarily disabled" },
+  });
+  throw new ApiError(503, "Payment gateway is temporarily disabled");
 };
 
 // Activate or extend a user's subscription inside an existing database transaction.

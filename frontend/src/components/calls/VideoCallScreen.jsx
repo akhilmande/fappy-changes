@@ -162,7 +162,7 @@ function VideoCallScreen() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black flex flex-col overflow-hidden select-none font-sans"
+      className="fixed inset-0 z-[1060] bg-black flex flex-col overflow-hidden select-none font-sans"
       role="dialog"
       aria-modal="true"
     >

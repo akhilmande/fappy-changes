@@ -309,11 +309,10 @@ function FanOnline() {
           <button
             type="button"
             onClick={() => setActiveFilter("all")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border ${
-              activeFilter === "all"
-                ? "bg-purple-600 text-white border-purple-600 shadow-xs"
-                : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)] hover:border-purple-400 hover:text-purple-600"
-            }`}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border ${activeFilter === "all"
+              ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+              : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)] hover:border-purple-400 hover:text-purple-600"
+              }`}
           >
             All Creators
           </button>
@@ -321,11 +320,10 @@ function FanOnline() {
           <button
             type="button"
             onClick={() => setActiveFilter("online")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border ${
-              activeFilter === "online"
-                ? "bg-purple-600 text-white border-purple-600 shadow-xs"
-                : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)] hover:border-purple-400 hover:text-purple-600"
-            }`}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border ${activeFilter === "online"
+              ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+              : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)] hover:border-purple-400 hover:text-purple-600"
+              }`}
           >
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
             <span>Online Now</span>
@@ -339,11 +337,10 @@ function FanOnline() {
           <button
             type="button"
             onClick={() => setActiveFilter("calls")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border ${
-              activeFilter === "calls"
-                ? "bg-purple-600 text-white border-purple-600 shadow-xs"
-                : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)] hover:border-purple-400 hover:text-purple-600"
-            }`}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border ${activeFilter === "calls"
+              ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+              : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)] hover:border-purple-400 hover:text-purple-600"
+              }`}
           >
             <FiVideo className="w-3.5 h-3.5" />
             <span>1:1 Calls Available</span>
@@ -352,11 +349,10 @@ function FanOnline() {
           <button
             type="button"
             onClick={() => setActiveFilter("top")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border ${
-              activeFilter === "top"
-                ? "bg-purple-600 text-white border-purple-600 shadow-xs"
-                : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)] hover:border-purple-400 hover:text-purple-600"
-            }`}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border ${activeFilter === "top"
+              ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+              : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)] hover:border-purple-400 hover:text-purple-600"
+              }`}
           >
             <FiStar className="w-3.5 h-3.5" />
             <span>Top Rated</span>
@@ -454,8 +450,8 @@ function FanOnline() {
               {activeFilter === "online"
                 ? "No creators are online right now"
                 : searchQuery
-                ? `No creators found matching "${searchQuery}"`
-                : "No creators match your current filter"}
+                  ? `No creators found matching "${searchQuery}"`
+                  : "No creators match your current filter"}
             </h3>
 
             <p className="text-xs sm:text-sm text-[var(--muted-text)] max-w-sm mt-1.5 mb-5 leading-relaxed">

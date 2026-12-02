@@ -159,7 +159,7 @@ function PrivateCallSelectionModal({
   // (e.g. CreatorDiscoveryCard on desktop /fan/online) can't clip `fixed inset-0`.
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-[1060] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
       role="dialog"
       aria-modal="true"
     >

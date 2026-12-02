@@ -469,7 +469,7 @@ textarea {
   backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
-  z-index: 1000;
+  z-index: 1060;
 }
 
 .incoming-call-card {
@@ -2519,7 +2519,9 @@ textarea {
 }
 
 .mobile-nav-item {
+  position: relative;
   flex: 1;
+  min-width: 0;
   height: 64px;
   display: flex;
   flex-direction: column;
@@ -2596,7 +2598,9 @@ textarea {
 
 /* Elevated center action */
 .mobile-nav-center {
+  position: relative;
   flex: 1;
+  min-width: 0;
   height: 64px;
   display: flex;
   flex-direction: column;

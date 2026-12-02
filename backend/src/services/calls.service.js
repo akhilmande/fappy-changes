@@ -333,21 +333,23 @@ export const issueCallToken = async ({ callId, requesterId, requestedRole }) => 
   // refused (see previewAlreadyUsed) rather than silently renewed, which is
   // what stops a page refresh buying another preview.
   let preview = null;
-  if (isLivestream && !isCaller) {
-    const subscribed = await isSubscribed(requesterId, call.callerId);
-    if (!subscribed) {
-      const previewSeconds = await settingsService.getSetting("streamPreviewSeconds");
-
-      if (previewSeconds <= 0) {
-        throw subscriptionRequiredError("A subscription is required to watch live streams");
-      }
-      if (await previewAlreadyUsed(call.id, requesterId)) {
-        throw subscriptionRequiredError("Subscribe to continue watching this stream");
-      }
-      await markPreviewUsed(call.id, requesterId, previewSeconds);
-      preview = { previewSeconds };
-    }
-  }
+  // TEMP: Payment gateway / livestream paywall commented out for now so fans
+  // can watch livestreams without hitting the 30s preview cutoff or 402 error.
+  // if (isLivestream && !isCaller) {
+  //   const subscribed = await isSubscribed(requesterId, call.callerId);
+  //   if (!subscribed) {
+  //     const previewSeconds = await settingsService.getSetting("streamPreviewSeconds");
+  //
+  //     if (previewSeconds <= 0) {
+  //       throw subscriptionRequiredError("A subscription is required to watch live streams");
+  //     }
+  //     if (await previewAlreadyUsed(call.id, requesterId)) {
+  //       throw subscriptionRequiredError("Subscribe to continue watching this stream");
+  //     }
+  //     await markPreviewUsed(call.id, requesterId, previewSeconds);
+  //     preview = { previewSeconds };
+  //   }
+  // }
 
   const uid = userIdToAgoraUid(requesterId);
   const { token, expiresAt } = generateRtcToken({

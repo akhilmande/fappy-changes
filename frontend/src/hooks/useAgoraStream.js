@@ -34,6 +34,7 @@ const useAgoraStream = () => {
   const roleRef = useRef(null); // "host" | "audience"
   const operationIdRef = useRef(0);
   const previewTimerRef = useRef(null);
+  const isPreviewRef = useRef(false);
 
   const [viewerCount, setViewerCount] = useState(0);
   const [connectionState, setConnectionState] = useState("DISCONNECTED");
@@ -104,6 +105,9 @@ const useAgoraStream = () => {
     client.on("connection-state-change", (next) => setConnectionState(next));
 
     client.on("token-privilege-will-expire", async () => {
+      // Free previews intentionally cap the token at previewSeconds; the
+      // countdown timer handles ending at 0s, so don't fire a doomed renewal.
+      if (isPreviewRef.current) return;
       try {
         const callId = currentCallIdRef.current;
         if (!callId) return;
@@ -111,6 +115,17 @@ const useAgoraStream = () => {
         const { data } = await callsApi.token(jwt, { callId, role });
         await client.renewToken(data.data.token);
       } catch (err) {
+        // 402 = subscription required / preview exhausted — show paywall instead of error.
+        if (err?.response?.status === 402) {
+          if (previewTimerRef.current) {
+            clearInterval(previewTimerRef.current);
+            previewTimerRef.current = null;
+          }
+          isPreviewRef.current = false;
+          setPreview({ active: false, secondsLeft: 0, ended: true });
+          client.leave().catch(() => null);
+          return;
+        }
         setError(`Token renewal failed: ${err.message}`);
       }
     });
@@ -132,6 +147,7 @@ const useAgoraStream = () => {
       clearInterval(previewTimerRef.current);
       previewTimerRef.current = null;
     }
+    isPreviewRef.current = false;
     const { audio, video } = localTracksRef.current;
     try {
       if (audio) { audio.stop(); audio.close(); }
@@ -289,6 +305,7 @@ const useAgoraStream = () => {
         // only drives the UI, leaving on cue so the viewer sees a paywall
         // rather than a silent freeze. Subscribers never get isPreview.
         if (isPreview && previewSeconds > 0) {
+          isPreviewRef.current = true;
           setPreview({ active: true, secondsLeft: previewSeconds, ended: false });
           previewTimerRef.current = setInterval(() => {
             setPreview((p) => {
