@@ -527,7 +527,7 @@ function HomePage() {
           {/* ========================================================
               RIGHT COLUMN: Sticky Discovery Sidebar (Desktop)
              ======================================================== */}
-          <div className="hidden lg:block">
+          <div className="hidden xl:block">
             <HomeDiscoverSidebar
               searchQuery={searchQuery}
               onSearchChange={(q) => setSearchQuery(q)}

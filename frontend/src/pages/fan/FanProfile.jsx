@@ -1113,7 +1113,7 @@ function FanProfile() {
                   type="button"
                   onClick={cancelEditProfile}
                   disabled={profileSubmitting || avatarPhotoSubmitting}
-                  className="px-4 py-2.5 rounded-xl border border-[var(--border-main)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-soft)] transition cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-bold transition cursor-pointer disabled:opacity-50 shadow-sm"
                 >
                   Cancel
                 </button>
