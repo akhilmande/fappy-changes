@@ -41,6 +41,7 @@ function VideoCallScreen() {
   const dispatch = useDispatch();
   const activeCall = useSelector((state) => state.calls.activeCall);
   const billedPoints = useSelector((state) => state.calls.callBilledPoints);
+  const chatMessages = useSelector((state) => state.calls.chat.messages);
   const user = useSelector((state) => state.auth.user);
   const wallet = useSelector((state) => state.wallet);
 
@@ -50,6 +51,13 @@ function VideoCallScreen() {
   const [showChat, setShowChat] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const { stageRef, pipRef, position: pipPos, isDragging, pipHandlers } = useDraggablePip();
+
+  const unreadChatCount = useMemo(() => {
+    if (showChat) return 0;
+    return chatMessages.filter(
+      (m) => !m.readAt && m.senderId !== "self" && m.senderId !== user?.id
+    ).length;
+  }, [chatMessages, showChat, user?.id]);
 
   const {
     joinCall,
@@ -356,7 +364,7 @@ function VideoCallScreen() {
 
         {/* Slideout In-Call Chat Panel */}
         {showChat && (
-          <div className="absolute top-16 bottom-24 right-4 z-40 w-80 sm:w-96 rounded-3xl overflow-hidden shadow-2xl border border-white/10 bg-slate-900/95 backdrop-blur-xl">
+          <div className="absolute top-16 sm:top-20 bottom-3 left-3 right-3 sm:left-auto sm:right-4 z-40 sm:w-96 rounded-3xl overflow-hidden shadow-2xl border border-white/15 bg-slate-900/95 backdrop-blur-xl">
             <CallChatPanel onClose={() => setShowChat(false)} />
           </div>
         )}
@@ -432,8 +440,8 @@ function VideoCallScreen() {
           {/* In-Call Text Chat Toggle */}
           <button
             type="button"
-            onClick={() => setShowChat(!showChat)}
-            className={`p-3 sm:p-3.5 rounded-2xl font-bold transition flex items-center justify-center cursor-pointer shadow-md ${
+            onClick={() => setShowChat((prev) => !prev)}
+            className={`relative p-3 sm:p-3.5 rounded-2xl font-bold transition flex items-center justify-center cursor-pointer shadow-md ${
               showChat
                 ? "bg-purple-600 text-white shadow-purple-600/40"
                 : "bg-white/10 hover:bg-white/20 text-white"
@@ -442,6 +450,11 @@ function VideoCallScreen() {
             aria-label="Toggle chat"
           >
             <FiMessageSquare className="w-5 h-5" />
+            {unreadChatCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
+                {unreadChatCount > 9 ? "9+" : unreadChatCount}
+              </span>
+            )}
           </button>
 
           {/* End Call Button */}
