@@ -11,17 +11,26 @@ export function useDraggablePip({
   edgePadding = 12,
   topPadding = 76,
   bottomPadding = 12,
-  dragThreshold = 6,
+  dragThreshold = 14,
   onTap,
 } = {}) {
   const stageRef = useRef(null);
   const pipRef = useRef(null);
   const dragRef = useRef(null);
+  const didDragRef = useRef(false);
+  const lastTapAtRef = useRef(0);
   const onTapRef = useRef(onTap);
   onTapRef.current = onTap;
 
   const [position, setPosition] = useState(null); // { x, y } once moved
   const [isDragging, setIsDragging] = useState(false);
+
+  const triggerTap = useCallback(() => {
+    const now = Date.now();
+    if (now - lastTapAtRef.current < 250) return;
+    lastTapAtRef.current = now;
+    onTapRef.current?.();
+  }, []);
 
   const getBounds = useCallback(() => {
     const stage = stageRef.current;
@@ -65,6 +74,7 @@ export function useDraggablePip({
       const originX = bounds.pipRect.left - bounds.stageRect.left;
       const originY = bounds.pipRect.top - bounds.stageRect.top;
 
+      didDragRef.current = false;
       dragRef.current = {
         pointerId: e.pointerId,
         startX: e.clientX,
@@ -72,9 +82,8 @@ export function useDraggablePip({
         originX,
         originY,
         moved: false,
+        target: e.currentTarget,
       };
-
-      e.currentTarget.setPointerCapture?.(e.pointerId);
     },
     [getBounds]
   );
@@ -89,7 +98,9 @@ export function useDraggablePip({
       if (!drag.moved) {
         if (Math.hypot(dx, dy) <= dragThreshold) return;
         drag.moved = true;
+        didDragRef.current = true;
         setIsDragging(true);
+        drag.target?.setPointerCapture?.(e.pointerId);
       }
 
       const bounds = getBounds();
@@ -112,7 +123,7 @@ export function useDraggablePip({
 
       if (!drag.moved) {
         if (e.type === "pointerup") {
-          onTapRef.current?.();
+          triggerTap();
         }
         return;
       }
@@ -130,8 +141,16 @@ export function useDraggablePip({
         };
       });
     },
-    [getBounds]
+    [getBounds, triggerTap]
   );
+
+  const onClick = useCallback(() => {
+    if (didDragRef.current) {
+      didDragRef.current = false;
+      return;
+    }
+    triggerTap();
+  }, [triggerTap]);
 
   return {
     stageRef,
@@ -143,6 +162,7 @@ export function useDraggablePip({
       onPointerMove,
       onPointerUp: finishDrag,
       onPointerCancel: finishDrag,
+      onClick,
     },
   };
 }

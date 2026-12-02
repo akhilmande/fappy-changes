@@ -290,7 +290,7 @@ function VideoCallScreen() {
               >
                 <div
                   ref={remoteContainerRef}
-                  className="w-full h-full flex items-center justify-center [&>video]:w-full [&>video]:h-full [&>video]:object-cover"
+                  className="w-full h-full flex items-center justify-center pointer-events-none [&_video]:w-full [&_video]:h-full [&_video]:object-cover"
                 />
 
                 {/* Waiting / Connecting State Placeholder */}
@@ -352,7 +352,7 @@ function VideoCallScreen() {
               >
                 <div
                   ref={localContainerRef}
-                  className="w-full h-full [&>video]:w-full [&>video]:h-full [&>video]:object-cover"
+                  className="w-full h-full pointer-events-none [&_video]:w-full [&_video]:h-full [&_video]:object-cover"
                 />
 
                 {/* Local Audio-Only / Camera Off indicator */}
