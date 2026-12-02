@@ -44,6 +44,7 @@ function Layout() {
   const totalUnread = useSelector((state) =>
     Object.values(state.dms.unreadByConversationId).reduce((sum, n) => sum + (n || 0), 0)
   );
+  const activeCall = useSelector((state) => state.calls.activeCall);
   const { balance, loading: walletLoading, lowBalance } = useSelector((state) => state.wallet);
   const [theme, setTheme] = useState(getInitialTheme);
   const [profilePanel, setProfilePanel] = useState({ open: false, atPath: "" });
@@ -55,12 +56,13 @@ function Layout() {
   const isAdminPage = location.pathname.startsWith("/admin");
   const profileOpen = profilePanel.open && profilePanel.atPath === location.pathname;
   const isHomePage = (location.pathname === "/" && token) || location.pathname === "/home";
-  // Hide the mobile bottom nav on public creator profiles, admin pages, and Home page (which has its own mobile nav).
+  // Hide the mobile bottom nav on public creator profiles, admin pages, Home page, and during active calls.
   const hideMobileNav =
     location.pathname.startsWith("/creators/") ||
     isAdmin ||
     isAdminPage ||
-    isHomePage;
+    isHomePage ||
+    Boolean(activeCall);
   const isLandingPage = location.pathname === "/";
   const homePath = token
     ? isAdmin

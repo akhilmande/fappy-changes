@@ -14,12 +14,15 @@ function HomeMobileNav({
   onCreateClick,
 }) {
   const { user } = useSelector((state) => state.auth);
+  const activeCall = useSelector((state) => state.calls.activeCall);
   const totalUnread = useSelector((state) =>
     Object.values(state.dms.unreadByConversationId || {}).reduce(
       (sum, n) => sum + (n || 0),
       0
     )
   );
+
+  if (activeCall) return null;
 
   const isCreator = user?.role?.toLowerCase() === "creator";
   const profileUrl = isCreator ? "/creator/profile" : "/fan/profile";

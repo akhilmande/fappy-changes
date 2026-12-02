@@ -162,7 +162,7 @@ function VideoCallScreen() {
 
   return (
     <div
-      className="fixed inset-0 z-[1060] bg-black flex flex-col overflow-hidden select-none font-sans"
+      className="fixed inset-0 z-[1060] h-[100dvh] w-full bg-black flex flex-col overflow-hidden select-none font-sans"
       role="dialog"
       aria-modal="true"
     >
@@ -239,7 +239,7 @@ function VideoCallScreen() {
       </div>
 
       {/* 2. MAIN VIDEO STAGE (Remote Fullscreen + Floating Local PiP) */}
-      <div className="relative flex-1 w-full h-full bg-slate-950 flex items-center justify-center overflow-hidden">
+      <div className="relative flex-1 min-h-0 w-full bg-slate-950 flex items-center justify-center overflow-hidden">
         {/* Remote Video Container */}
         <div
           ref={remoteContainerRef}
@@ -342,7 +342,7 @@ function VideoCallScreen() {
       </div>
 
       {/* 3. BOTTOM CALL CONTROLS BAR */}
-      <div className="relative z-20 w-full py-4 px-4 bg-gradient-to-t from-black via-black/90 to-transparent flex items-center justify-center">
+      <div className="relative z-30 shrink-0 w-full pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] px-4 bg-gradient-to-t from-black via-black/90 to-transparent flex items-center justify-center">
         <div className="flex items-center gap-2.5 sm:gap-4 p-2 sm:p-2.5 rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-white/15 shadow-2xl max-w-full">
           {/* Microphone Toggle Button */}
           <button
