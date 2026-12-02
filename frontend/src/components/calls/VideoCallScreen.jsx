@@ -15,7 +15,9 @@ import {
   FiMaximize2,
   FiMinimize2,
   FiPlus,
+  FiRefreshCw,
 } from "react-icons/fi";
+import { IoCameraReverseOutline } from "react-icons/io5";
 import CallFreeBadge from "./CallFreeBadge";
 import useAgoraCall from "../../hooks/useAgoraCall";
 import { useDraggablePip } from "../../hooks/useDraggablePip";
@@ -65,7 +67,10 @@ function VideoCallScreen() {
     toggleMute,
     toggleCamera,
     toggleSpeaker,
+    flipCamera,
     speakerMuted,
+    cameraFacing,
+    switchingCamera,
     localContainerRef,
     remoteContainerRef,
     connectionState,
@@ -371,8 +376,8 @@ function VideoCallScreen() {
       </div>
 
       {/* 3. BOTTOM CALL CONTROLS BAR */}
-      <div className="relative z-30 shrink-0 w-full pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] px-4 bg-gradient-to-t from-black via-black/90 to-transparent flex items-center justify-center">
-        <div className="flex items-center gap-2.5 sm:gap-4 p-2 sm:p-2.5 rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-white/15 shadow-2xl max-w-full">
+      <div className="relative z-30 shrink-0 w-full pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] px-3 sm:px-4 bg-gradient-to-t from-black via-black/90 to-transparent flex items-center justify-center">
+        <div className="flex items-center gap-2 sm:gap-3.5 p-2 sm:p-2.5 rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-white/15 shadow-2xl max-w-full">
           {/* Microphone Toggle Button */}
           <button
             type="button"
@@ -415,6 +420,30 @@ function VideoCallScreen() {
               <FiVideoOff className="w-5 h-5" />
             ) : (
               <FiVideo className="w-5 h-5 text-purple-400" />
+            )}
+          </button>
+
+          {/* Switch Front / Back Camera Button */}
+          <button
+            type="button"
+            onClick={flipCamera}
+            disabled={cameraOff || audioOnly || switchingCamera}
+            className={`p-2.5 sm:p-3.5 rounded-2xl font-bold transition flex items-center justify-center cursor-pointer shadow-md disabled:opacity-40 disabled:cursor-not-allowed ${
+              cameraFacing === "environment"
+                ? "bg-purple-600 hover:bg-purple-500 text-white"
+                : "bg-white/10 hover:bg-white/20 text-white"
+            }`}
+            title={
+              cameraFacing === "environment"
+                ? "Switch to Front Camera"
+                : "Switch to Back Camera"
+            }
+            aria-label="Switch front or back camera"
+          >
+            {switchingCamera ? (
+              <FiRefreshCw className="w-5 h-5 animate-spin" />
+            ) : (
+              <IoCameraReverseOutline className="w-5 h-5 text-cyan-300" />
             )}
           </button>
 

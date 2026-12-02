@@ -39,7 +39,11 @@ const useAgoraCall = () => {
   const [remoteJoined, setRemoteJoined] = useState(false);
 
   const remoteAudioTrackRef = useRef(null);
+  const currentCameraIdRef = useRef(null);
+  const facingModeRef = useRef("user");
   const [speakerMuted, setSpeakerMuted] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState("user");
+  const [switchingCamera, setSwitchingCamera] = useState(false);
 
   // Lazy client creation — only build when actually joining a call.
   const ensureClient = useCallback(() => {
@@ -151,6 +155,10 @@ const useAgoraCall = () => {
         videoConfig
       );
       localTracksRef.current = { audio: audioTrack, video: videoTrack };
+      const settings = videoTrack.getMediaStreamTrack?.()?.getSettings?.();
+      currentCameraIdRef.current = settings?.deviceId || cameraId || null;
+      facingModeRef.current = settings?.facingMode === "environment" ? "environment" : "user";
+      setCameraFacing(facingModeRef.current);
       setAudioOnly(false);
       return [audioTrack, videoTrack];
     } catch (err) {
@@ -277,6 +285,10 @@ const useAgoraCall = () => {
     setMuted(false);
     setCameraOff(false);
     setSpeakerMuted(false);
+    setCameraFacing("user");
+    setSwitchingCamera(false);
+    currentCameraIdRef.current = null;
+    facingModeRef.current = "user";
     currentCallIdRef.current = null;
   }, []);
 
@@ -311,11 +323,85 @@ const useAgoraCall = () => {
     if (video && typeof video.setDevice === "function") {
       try {
         await video.setDevice(deviceId);
+        currentCameraIdRef.current = deviceId;
       } catch (err) {
         setError(`Failed to switch camera: ${err.message}`);
       }
     }
   }, []);
+
+  // Toggle between front ("user") and back ("environment") camera during a video call.
+  const flipCamera = useCallback(async () => {
+    const video = localTracksRef.current.video;
+    if (!video || cameraOff || audioOnly || switchingCamera) return;
+
+    const nextFacing = facingModeRef.current === "user" ? "environment" : "user";
+    setSwitchingCamera(true);
+    setError(null);
+
+    try {
+      const cameras = await AgoraRTC.getCameras().catch(() => []);
+      const activeId =
+        video.getMediaStreamTrack?.()?.getSettings?.()?.deviceId ||
+        currentCameraIdRef.current;
+
+      const labelPattern =
+        nextFacing === "environment"
+          ? /back|rear|environment/i
+          : /front|user|face/i;
+
+      let target = cameras.find(
+        (cam) => cam.deviceId !== activeId && labelPattern.test(cam.label || "")
+      );
+
+      if (!target && cameras.length > 1) {
+        const currentIdx = cameras.findIndex((cam) => cam.deviceId === activeId);
+        target = cameras[(currentIdx + 1) % cameras.length];
+      }
+
+      if (target && typeof video.setDevice === "function") {
+        try {
+          await video.setDevice(target.deviceId);
+          currentCameraIdRef.current = target.deviceId;
+          facingModeRef.current = nextFacing;
+          setCameraFacing(nextFacing);
+          return;
+        } catch {
+          // Fall through to facingMode track replacement if setDevice fails on mobile WebView.
+        }
+      }
+
+      // Fallback: replace the published video track using facingMode constraint.
+      const client = clientRef.current;
+      const newVideo = await AgoraRTC.createCameraVideoTrack({
+        encoderConfig: "480p_1",
+        facingMode: nextFacing,
+      });
+
+      if (client) {
+        await client.unpublish(video).catch(() => null);
+      }
+      video.stop();
+      video.close();
+
+      localTracksRef.current.video = newVideo;
+      const settings = newVideo.getMediaStreamTrack?.()?.getSettings?.();
+      currentCameraIdRef.current = settings?.deviceId || null;
+      facingModeRef.current = nextFacing;
+      setCameraFacing(nextFacing);
+
+      if (localContainerRef.current) {
+        newVideo.play(localContainerRef.current);
+      }
+      if (client) {
+        await client.publish(newVideo);
+      }
+    } catch (err) {
+      setError(`Unable to switch camera: ${err.message || "only one camera available"}`);
+    } finally {
+      setSwitchingCamera(false);
+    }
+  }, [cameraOff, audioOnly, switchingCamera]);
 
   const switchMicrophone = useCallback(async (deviceId) => {
     const audio = localTracksRef.current.audio;
@@ -343,6 +429,9 @@ const useAgoraCall = () => {
     toggleSpeaker,
     speakerMuted,
     switchCamera,
+    flipCamera,
+    cameraFacing,
+    switchingCamera,
     switchMicrophone,
     localContainerRef,
     remoteContainerRef,
