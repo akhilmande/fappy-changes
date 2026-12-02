@@ -18,6 +18,7 @@ import {
 } from "react-icons/fi";
 import CallFreeBadge from "./CallFreeBadge";
 import useAgoraCall from "../../hooks/useAgoraCall";
+import { useDraggablePip } from "../../hooks/useDraggablePip";
 import {
   activeCallEnded,
   callsErrorSet,
@@ -48,6 +49,7 @@ function VideoCallScreen() {
   const startedAtRef = useRef(null);
   const [showChat, setShowChat] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const { stageRef, pipRef, position: pipPos, isDragging, pipHandlers } = useDraggablePip();
 
   const {
     joinCall,
@@ -239,7 +241,10 @@ function VideoCallScreen() {
       </div>
 
       {/* 2. MAIN VIDEO STAGE (Remote Fullscreen + Floating Local PiP) */}
-      <div className="relative flex-1 min-h-0 w-full bg-slate-950 flex items-center justify-center overflow-hidden">
+      <div
+        ref={stageRef}
+        className="relative flex-1 min-h-0 w-full bg-slate-950 flex items-center justify-center overflow-hidden"
+      >
         {/* Remote Video Container */}
         <div
           ref={remoteContainerRef}
@@ -270,8 +275,24 @@ function VideoCallScreen() {
           )}
         </div>
 
-        {/* Floating Local Self-Preview (PiP) */}
-        <div className="absolute bottom-24 right-4 sm:bottom-24 sm:right-6 z-30 w-28 h-40 sm:w-36 sm:h-52 rounded-2xl overflow-hidden bg-slate-900 border-2 border-white/20 shadow-2xl ring-1 ring-black/40 transition-all hover:scale-102">
+        {/* Floating Local Self-Preview (Draggable PiP) */}
+        <div
+          ref={pipRef}
+          {...pipHandlers}
+          style={
+            pipPos
+              ? { left: `${pipPos.x}px`, top: `${pipPos.y}px`, touchAction: "none" }
+              : { touchAction: "none" }
+          }
+          className={`absolute z-30 w-28 h-40 sm:w-36 sm:h-52 rounded-2xl overflow-hidden bg-slate-900 border-2 shadow-2xl ring-1 ring-black/40 select-none ${
+            pipPos ? "" : "bottom-4 right-4 sm:bottom-6 sm:right-6"
+          } ${
+            isDragging
+              ? "cursor-grabbing scale-105 border-purple-400/80 transition-none"
+              : "cursor-grab border-white/20 hover:scale-102 transition-all duration-200 ease-out"
+          }`}
+          title="Drag to move preview"
+        >
           <div
             ref={localContainerRef}
             className="w-full h-full [&>video]:w-full [&>video]:h-full [&>video]:object-cover"
