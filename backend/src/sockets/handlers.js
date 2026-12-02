@@ -428,7 +428,8 @@ export const attachHandlers = (io, socket) => {
   // must not be in a terminal status. We persist first, then fan out to the
   // recipient's sockets (and ack the sender with the persisted row so the
   // client can replace its optimistic message).
-  socket.on("call:chat:send", async ({ callId, body, clientId }, ack) => {
+  socket.on("call:chat:send", async (payload = {}, ack) => {
+    const { callId, body, clientId } = payload || {};
     try {
       const allowed = await allowChatSend(userId);
       if (!allowed) {
@@ -448,6 +449,7 @@ export const attachHandlers = (io, socket) => {
 
       if (typeof ack === "function") ack({ ok: true, message, clientId });
     } catch (err) {
+      console.error("[socket call:chat:send]", err.message);
       if (typeof ack === "function") ack({ ok: false, reason: err.message });
     }
   });
@@ -612,11 +614,11 @@ export const attachHandlers = (io, socket) => {
         // We calculate what the count WILL BE after this socket leaves
         const currentCount = io.sockets.adapter.rooms.get(roomName)?.size || 0;
         const nextCount = Math.max(0, currentCount - 1);
-        
+
         // Use broadcast.to so the disconnecting socket doesn't get the event
-        socket.broadcast.to(roomName).emit("stream:viewer_count", { 
-          callId, 
-          count: nextCount 
+        socket.broadcast.to(roomName).emit("stream:viewer_count", {
+          callId,
+          count: nextCount
         });
       }
     }

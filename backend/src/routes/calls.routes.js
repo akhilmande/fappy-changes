@@ -8,7 +8,7 @@ import {
   getHistory,
   getActiveLivestream,
 } from "../controllers/calls.controller.js";
-import { getMessages } from "../controllers/chat.controller.js";
+import { getMessages, sendCallMessage } from "../controllers/chat.controller.js";
 import {
   initiateCallSchema,
   callTokenSchema,
@@ -17,7 +17,7 @@ import {
   creatorUserIdParamSchema,
   callHistoryQuerySchema,
 } from "../validations/calls.validation.js";
-import { messageHistoryQuerySchema } from "../validations/chat.validation.js";
+import { messageHistoryQuerySchema, sendCallMessageSchema } from "../validations/chat.validation.js";
 
 const router = express.Router();
 
@@ -44,6 +44,12 @@ router.get(
   validate(callIdParamSchema, "params"),
   validate(messageHistoryQuerySchema, "query"),
   getMessages
+);
+router.post(
+  "/:id/messages",
+  validate(callIdParamSchema, "params"),
+  validate(sendCallMessageSchema, "body"),
+  sendCallMessage
 );
 
 export default router;

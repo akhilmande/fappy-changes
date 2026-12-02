@@ -174,10 +174,10 @@ export const listCreators = async ({ page = 1, limit = 20, onboarded, requesterI
   const [followerRows, followedSet] = await Promise.all([
     userIds.length
       ? prisma.follow.groupBy({
-          by: ["creatorId"],
-          where: { creatorId: { in: userIds } },
-          _count: { _all: true },
-        })
+        by: ["creatorId"],
+        where: { creatorId: { in: userIds } },
+        _count: { _all: true },
+      })
       : [],
     followedCreatorIds(requesterId, userIds),
   ]);
@@ -238,9 +238,9 @@ export const listTopCreators = async ({ limit = 10 } = {}) => {
   const rankedIds = ranked.map((r) => r.creatorId);
   const followed = rankedIds.length
     ? await prisma.creatorProfile.findMany({
-        where: { ...visible, userId: { in: rankedIds } },
-        select: PUBLIC_PROFILE_FIELDS,
-      })
+      where: { ...visible, userId: { in: rankedIds } },
+      select: PUBLIC_PROFILE_FIELDS,
+    })
     : [];
 
   // findMany ignores the ranking, so restore it here.

@@ -9,6 +9,11 @@ export const messageHistoryQuerySchema = Joi.object({
   limit: Joi.number().integer().min(1).max(200).default(50),
 }).required();
 
+export const sendCallMessageSchema = Joi.object({
+  body: Joi.string().trim().min(1).max(2000).required(),
+  clientId: Joi.string().max(64).optional(),
+}).required();
+
 // ── DM / Conversation schemas ──────────────────────────────────────────────
 
 export const createConversationSchema = Joi.object({

@@ -27,23 +27,25 @@ const useCallChat = () => {
   const typingTimerRef = useRef(null);
   const lastTypingStateRef = useRef(false);
 
+  const activeCallId = activeCall?.callId;
+
   // 1) Hydrate the transcript on activeCall change. Cheap enough to refetch
   // because messages are tiny rows; avoids fragile cache invalidation.
   useEffect(() => {
-    if (!activeCall || !token) return undefined;
+    if (!activeCallId || !token) return undefined;
     let cancelled = false;
     callsApi
-      .messages(token, activeCall.callId, { limit: 200 })
+      .messages(token, activeCallId, { limit: 200 })
       .then(({ data }) => {
         if (cancelled) return;
         const list = data?.data?.messages || [];
-        dispatch(chatHistoryLoaded({ callId: activeCall.callId, messages: list }));
+        dispatch(chatHistoryLoaded({ callId: activeCallId, messages: list }));
       })
       .catch(() => {
         // Soft-fail: an empty panel is acceptable; new sends still work.
       });
     return () => { cancelled = true; };
-  }, [activeCall, token, dispatch]);
+  }, [activeCallId, token, dispatch]);
 
   // 2) Mark messages from the peer as read once they arrive. Short debounce
   // collapses a burst of incoming messages into one read event.
@@ -73,13 +75,14 @@ const useCallChat = () => {
   }, [typingPeer, activeCall?.callId, dispatch]);
 
   const sendMessage = useCallback(
-    async (rawBody) => {
+    async (rawBody, existingClientId = null) => {
       if (!activeCall) return;
       const body = (rawBody || "").trim();
       if (!body) return;
 
       // clientId lets the server reflection match our optimistic row.
-      const clientId = `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const clientId =
+        existingClientId || `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       const optimistic = {
         id: clientId,
         clientId,
@@ -98,16 +101,53 @@ const useCallChat = () => {
           clientId,
         });
         if (ack?.message) {
-          dispatch(chatMessageAdded({
-            callId: activeCall.callId,
-            message: { ...ack.message, clientId },
-          }));
+          dispatch(
+            chatMessageAdded({
+              callId: activeCall.callId,
+              message: { ...ack.message, clientId },
+            })
+          );
         }
-      } catch (err) {
-        dispatch(chatMessageFailed({ clientId, reason: err.message }));
+      } catch (socketErr) {
+        const isTransportFailure =
+          !socketErr?.message ||
+          /socket_not_connected|ack_timeout/i.test(socketErr.message);
+
+        if (isTransportFailure && token) {
+          try {
+            const { data } = await callsApi.sendMessage(token, activeCall.callId, {
+              body,
+              clientId,
+            });
+            const persisted = data?.data;
+            if (persisted) {
+              dispatch(
+                chatMessageAdded({
+                  callId: activeCall.callId,
+                  message: { ...persisted, clientId },
+                })
+              );
+              return;
+            }
+          } catch (httpErr) {
+            const reason = httpErr?.response?.data?.message || httpErr.message || socketErr.message;
+            dispatch(chatMessageFailed({ clientId, reason }));
+            return;
+          }
+        }
+
+        dispatch(chatMessageFailed({ clientId, reason: socketErr.message }));
       }
     },
-    [activeCall, dispatch]
+    [activeCall, token, dispatch]
+  );
+
+  const retryMessage = useCallback(
+    (msg) => {
+      if (!msg?.body) return undefined;
+      return sendMessage(msg.body, msg.clientId || msg.id);
+    },
+    [sendMessage]
   );
 
   // Send typing="true" on each keystroke, then auto-send typing="false" after
@@ -148,6 +188,7 @@ const useCallChat = () => {
     messages,
     typingPeer,
     sendMessage,
+    retryMessage,
     setTyping,
   };
 };

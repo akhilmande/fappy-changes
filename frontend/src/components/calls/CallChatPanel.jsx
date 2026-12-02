@@ -8,7 +8,7 @@ import useCallChat from "../../hooks/useCallChat";
 function CallChatPanel({ onClose }) {
   const activeCall = useSelector((state) => state.calls.activeCall);
   const currentUser = useSelector((state) => state.auth.user);
-  const { messages, typingPeer, sendMessage, setTyping } = useCallChat();
+  const { messages, typingPeer, sendMessage, retryMessage, setTyping } = useCallChat();
 
   const [draft, setDraft] = useState("");
   const listRef = useRef(null);
@@ -111,7 +111,19 @@ function CallChatPanel({ onClose }) {
                     minute: "2-digit",
                   })}
                   {mine && m.status === "pending" && " • sending"}
-                  {mine && m.status === "failed" && " • failed"}
+                  {mine && m.status === "failed" && (
+                    <>
+                      {` • failed${m.error ? ` (${m.error})` : ""}`}
+                      {" · "}
+                      <button
+                        type="button"
+                        onClick={() => retryMessage(m)}
+                        className="underline font-semibold text-white hover:text-purple-200 cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    </>
+                  )}
                   {mine && m.status === "sent" && m.readAt && " • seen"}
                 </span>
               </div>

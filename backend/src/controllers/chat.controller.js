@@ -2,6 +2,8 @@ import asyncHandler from "../utils/asyncHandler.js";
 import ApiResponse from "../utils/apiResponse.js";
 import ApiError from "../utils/apiError.js";
 import * as chatService from "../services/chat.service.js";
+import { getIO } from "../sockets/index.js";
+import { emitToUser } from "../sockets/handlers.js";
 
 // GET /calls/:id/messages — load the transcript for a call the requester
 // participated in. Used by the chat panel on reconnect and by the call
@@ -14,6 +16,27 @@ export const getMessages = asyncHandler(async (req, res) => {
     limit: req.query.limit,
   });
   return new ApiResponse(200, data, "Messages fetched").send(res);
+});
+
+// POST /calls/:id/messages — REST fallback for sending an in-call message
+// when the client's socket is temporarily disconnected or timed out.
+export const sendCallMessage = asyncHandler(async (req, res) => {
+  const { message, recipientId } = await chatService.sendMessage({
+    callId: req.params.id,
+    senderId: req.user.id,
+    body: req.body.body,
+  });
+  if (recipientId) {
+    try {
+      emitToUser(getIO(), recipientId, "call:chat:message", {
+        ...message,
+        clientId: req.body.clientId,
+      });
+    } catch {
+      // ignore if socket layer isn't ready; message is already persisted
+    }
+  }
+  return new ApiResponse(201, message, "Message sent").send(res);
 });
 
 // ── DM / Conversation controllers ──────────────────────────────────────────

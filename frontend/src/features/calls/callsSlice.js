@@ -117,13 +117,24 @@ const callsSlice = createSlice({
     chatHistoryLoaded(state, action) {
       const { callId, messages } = action.payload;
       if (!state.activeCall || state.activeCall.callId !== callId) return;
-      state.chat.messages = messages.map((m) => ({ ...m, status: "sent" }));
+      const loaded = messages.map((m) => ({ ...m, status: "sent" }));
+      const loadedIds = new Set(loaded.map((m) => m.id));
+      const unsynced = state.chat.messages.filter(
+        (m) => !loadedIds.has(m.id) && (m.status === "pending" || m.status === "failed")
+      );
+      state.chat.messages = [...loaded, ...unsynced];
     },
-    // Optimistic add — sender appends before the server acks.
+    // Optimistic add — sender appends before the server acks (or updates on retry).
     chatMessageQueued(state, action) {
       const { callId, message } = action.payload;
       if (!state.activeCall || state.activeCall.callId !== callId) return;
-      state.chat.messages.push({ ...message, status: "pending" });
+      const existing = state.chat.messages.find((m) => m.clientId && m.clientId === message.clientId);
+      if (existing) {
+        existing.status = "pending";
+        delete existing.error;
+      } else {
+        state.chat.messages.push({ ...message, status: "pending" });
+      }
     },
     // Server returned the persisted row (or the recipient received it).
     // Replace by clientId if present (sender flow), else append (recipient).

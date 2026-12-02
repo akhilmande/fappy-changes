@@ -83,6 +83,8 @@ export const callsApi = {
     apiClient.get(`/calls/livestream/${creatorUserId}/active`, authHeaders(token)),
   messages: (token, callId, params = {}) =>
     apiClient.get(`/calls/${callId}/messages`, { ...authHeaders(token), params }),
+  sendMessage: (token, callId, payload) =>
+    apiClient.post(`/calls/${callId}/messages`, payload, authHeaders(token)),
 };
 
 // DM / Conversation API — 1:1 persistent chat between viewer and creator.
