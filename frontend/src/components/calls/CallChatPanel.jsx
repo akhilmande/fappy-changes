@@ -143,7 +143,7 @@ function CallChatPanel({ onClose }) {
       >
         <input
           type="text"
-          className="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs sm:text-sm text-white placeholder:text-slate-400 outline-none focus:border-purple-400"
+          className="flex-1 min-w-0 px-3.5 py-2 rounded-xl !bg-white/10 !border !border-white/15 text-xs sm:text-sm !text-white placeholder:text-slate-400 outline-none focus:!border-purple-400"
           placeholder="Type a message..."
           value={draft}
           onChange={handleChange}

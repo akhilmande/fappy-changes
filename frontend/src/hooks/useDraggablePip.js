@@ -5,11 +5,20 @@ const clamp = (val, min, max) => Math.min(Math.max(val, min), Math.max(min, max)
 /**
  * Enables touch & mouse dragging for a floating PiP video preview inside a stage
  * container, snapping horizontally to the nearest edge on release like WhatsApp.
+ * Distinguishes clean taps (< dragThreshold px) from drags and triggers onTap.
  */
-export function useDraggablePip({ edgePadding = 12, topPadding = 76, bottomPadding = 12 } = {}) {
+export function useDraggablePip({
+  edgePadding = 12,
+  topPadding = 76,
+  bottomPadding = 12,
+  dragThreshold = 6,
+  onTap,
+} = {}) {
   const stageRef = useRef(null);
   const pipRef = useRef(null);
   const dragRef = useRef(null);
+  const onTapRef = useRef(onTap);
+  onTapRef.current = onTap;
 
   const [position, setPosition] = useState(null); // { x, y } once moved
   const [isDragging, setIsDragging] = useState(false);
@@ -62,14 +71,10 @@ export function useDraggablePip({ edgePadding = 12, topPadding = 76, bottomPaddi
         startY: e.clientY,
         originX,
         originY,
+        moved: false,
       };
 
       e.currentTarget.setPointerCapture?.(e.pointerId);
-      setIsDragging(true);
-      setPosition({
-        x: clamp(originX, bounds.minX, bounds.maxX),
-        y: clamp(originY, bounds.minY, bounds.maxY),
-      });
     },
     [getBounds]
   );
@@ -78,14 +83,23 @@ export function useDraggablePip({ edgePadding = 12, topPadding = 76, bottomPaddi
     (e) => {
       const drag = dragRef.current;
       if (!drag || drag.pointerId !== e.pointerId) return;
+
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) <= dragThreshold) return;
+        drag.moved = true;
+        setIsDragging(true);
+      }
+
       const bounds = getBounds();
       if (!bounds) return;
 
-      const nextX = clamp(drag.originX + (e.clientX - drag.startX), bounds.minX, bounds.maxX);
-      const nextY = clamp(drag.originY + (e.clientY - drag.startY), bounds.minY, bounds.maxY);
+      const nextX = clamp(drag.originX + dx, bounds.minX, bounds.maxX);
+      const nextY = clamp(drag.originY + dy, bounds.minY, bounds.maxY);
       setPosition({ x: nextX, y: nextY });
     },
-    [getBounds]
+    [getBounds, dragThreshold]
   );
 
   const finishDrag = useCallback(
@@ -95,6 +109,13 @@ export function useDraggablePip({ edgePadding = 12, topPadding = 76, bottomPaddi
       dragRef.current = null;
       e.currentTarget.releasePointerCapture?.(e.pointerId);
       setIsDragging(false);
+
+      if (!drag.moved) {
+        if (e.type === "pointerup") {
+          onTapRef.current?.();
+        }
+        return;
+      }
 
       const bounds = getBounds();
       if (!bounds) return;

@@ -52,7 +52,10 @@ function VideoCallScreen() {
   const startedAtRef = useRef(null);
   const [showChat, setShowChat] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const { stageRef, pipRef, position: pipPos, isDragging, pipHandlers } = useDraggablePip();
+  const [pipSwapped, setPipSwapped] = useState(false);
+  const { stageRef, pipRef, position: pipPos, isDragging, pipHandlers } = useDraggablePip({
+    onTap: () => setPipSwapped((prev) => !prev),
+  });
 
   const unreadChatCount = useMemo(() => {
     if (showChat) return 0;
@@ -253,85 +256,143 @@ function VideoCallScreen() {
         </div>
       </div>
 
-      {/* 2. MAIN VIDEO STAGE (Remote Fullscreen + Floating Local PiP) */}
+      {/* 2. MAIN VIDEO STAGE (Tap small PiP to swap fullscreen view like WhatsApp) */}
       <div
         ref={stageRef}
         className="relative flex-1 min-h-0 w-full bg-slate-950 flex items-center justify-center overflow-hidden"
       >
-        {/* Remote Video Container */}
-        <div
-          ref={remoteContainerRef}
-          className="absolute inset-0 w-full h-full flex items-center justify-center [&>video]:w-full [&>video]:h-full [&>video]:object-cover"
-        >
-          {/* Waiting / Connecting State Placeholder */}
-          {!remoteJoined && (
-            <div className="relative z-10 flex flex-col items-center justify-center p-6 text-center space-y-4">
-              <div className="relative w-28 h-28 flex items-center justify-center">
-                <div className="absolute inset-0 rounded-full bg-purple-600/30 animate-ping" />
-                <div className="relative w-24 h-24 rounded-full overflow-hidden bg-slate-900 ring-2 ring-purple-500/60 shadow-2xl">
-                  <img
-                    src={avatarUrl}
-                    alt={peerName}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <h3 className="text-lg font-bold text-white tracking-tight">
-                  Connecting with {peerName}...
-                </h3>
-                <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
-                  Both sides are joining the secure Agora RTC private session.
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Floating Local Self-Preview (Draggable PiP) */}
-        <div
-          ref={pipRef}
-          {...pipHandlers}
-          style={
-            pipPos
-              ? { left: `${pipPos.x}px`, top: `${pipPos.y}px`, touchAction: "none" }
-              : { touchAction: "none" }
-          }
-          className={`absolute z-30 w-28 h-40 sm:w-36 sm:h-52 rounded-2xl overflow-hidden bg-slate-900 border-2 shadow-2xl ring-1 ring-black/40 select-none ${
+        {(() => {
+          const fullscreenClass =
+            "absolute inset-0 z-10 w-full h-full bg-slate-950 flex items-center justify-center overflow-hidden";
+          const pipClass = `absolute z-30 w-28 h-40 sm:w-36 sm:h-52 rounded-2xl overflow-hidden bg-slate-900 border-2 shadow-2xl ring-1 ring-black/40 select-none ${
             pipPos ? "" : "bottom-4 right-4 sm:bottom-6 sm:right-6"
           } ${
             isDragging
               ? "cursor-grabbing scale-105 border-purple-400/80 transition-none"
-              : "cursor-grab border-white/20 hover:scale-102 transition-all duration-200 ease-out"
-          }`}
-          title="Drag to move preview"
-        >
-          <div
-            ref={localContainerRef}
-            className="w-full h-full [&>video]:w-full [&>video]:h-full [&>video]:object-cover"
-          />
+              : "cursor-pointer border-white/25 hover:scale-102 transition-all duration-200 ease-out"
+          }`;
+          const pipStyle = pipPos
+            ? { left: `${pipPos.x}px`, top: `${pipPos.y}px`, touchAction: "none" }
+            : { touchAction: "none" };
 
-          {/* Local Audio-Only / Camera Off indicator */}
-          {(cameraOff || audioOnly) && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center p-2 text-center bg-slate-900/90 text-white">
-              <FiVideoOff className="w-5 h-5 text-slate-400 mb-1" />
-              <span className="text-2xs font-semibold text-slate-300">
-                Camera Off
-              </span>
-            </div>
-          )}
+          const remoteAsPip = pipSwapped;
+          const localAsPip = !pipSwapped;
 
-          {/* Local Mic Mute Overlay Badge */}
-          {muted && (
-            <div className="absolute top-2 left-2 p-1 rounded-md bg-red-600/90 text-white shadow-xs">
-              <FiMicOff className="w-3 h-3" />
-            </div>
-          )}
+          return (
+            <>
+              {/* Remote Video Pane */}
+              <div
+                ref={remoteAsPip ? pipRef : undefined}
+                {...(remoteAsPip ? pipHandlers : {})}
+                style={remoteAsPip ? pipStyle : undefined}
+                className={remoteAsPip ? pipClass : fullscreenClass}
+                title={remoteAsPip ? "Tap to switch view or drag to move" : undefined}
+              >
+                <div
+                  ref={remoteContainerRef}
+                  className="w-full h-full flex items-center justify-center [&>video]:w-full [&>video]:h-full [&>video]:object-cover"
+                />
 
-          <div className="absolute bottom-1.5 left-2 text-3xs font-bold text-white/80 drop-shadow-md">
-            You
-          </div>
-        </div>
+                {/* Waiting / Connecting State Placeholder */}
+                {!remoteJoined && (
+                  <div
+                    className={`absolute inset-0 flex flex-col items-center justify-center text-center bg-slate-950 ${
+                      remoteAsPip ? "p-2 space-y-2" : "p-6 space-y-4"
+                    }`}
+                  >
+                    <div
+                      className={`relative flex items-center justify-center ${
+                        remoteAsPip ? "w-14 h-14" : "w-28 h-28"
+                      }`}
+                    >
+                      <div className="absolute inset-0 rounded-full bg-purple-600/30 animate-ping" />
+                      <div
+                        className={`relative rounded-full overflow-hidden bg-slate-900 ring-2 ring-purple-500/60 shadow-2xl ${
+                          remoteAsPip ? "w-12 h-12" : "w-24 h-24"
+                        }`}
+                      >
+                        <img
+                          src={avatarUrl}
+                          alt={peerName}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    </div>
+                    {remoteAsPip ? (
+                      <span className="text-[11px] font-semibold text-slate-300 truncate max-w-full px-1">
+                        Connecting…
+                      </span>
+                    ) : (
+                      <div className="space-y-1">
+                        <h3 className="text-lg font-bold text-white tracking-tight">
+                          Connecting with {peerName}...
+                        </h3>
+                        <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
+                          Both sides are joining the secure Agora RTC private session.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {remoteAsPip && (
+                  <div className="absolute bottom-1.5 left-2 right-2 truncate text-3xs font-bold text-white/90 drop-shadow-md pointer-events-none">
+                    {peerName}
+                  </div>
+                )}
+              </div>
+
+              {/* Local Video Pane */}
+              <div
+                ref={localAsPip ? pipRef : undefined}
+                {...(localAsPip ? pipHandlers : {})}
+                style={localAsPip ? pipStyle : undefined}
+                className={localAsPip ? pipClass : fullscreenClass}
+                title={localAsPip ? "Tap to expand or drag to move" : undefined}
+              >
+                <div
+                  ref={localContainerRef}
+                  className="w-full h-full [&>video]:w-full [&>video]:h-full [&>video]:object-cover"
+                />
+
+                {/* Local Audio-Only / Camera Off indicator */}
+                {(cameraOff || audioOnly) && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center p-2 text-center bg-slate-900/90 text-white">
+                    <FiVideoOff
+                      className={`${localAsPip ? "w-5 h-5" : "w-10 h-10"} text-slate-400 mb-1.5`}
+                    />
+                    <span
+                      className={`${
+                        localAsPip ? "text-2xs" : "text-sm"
+                      } font-semibold text-slate-300`}
+                    >
+                      Camera Off
+                    </span>
+                  </div>
+                )}
+
+                {/* Local Mic Mute Overlay Badge */}
+                {muted && (
+                  <div
+                    className={`absolute p-1 rounded-md bg-red-600/90 text-white shadow-xs pointer-events-none ${
+                      localAsPip ? "top-2 left-2" : "top-20 left-4"
+                    }`}
+                  >
+                    <FiMicOff className={localAsPip ? "w-3 h-3" : "w-4 h-4"} />
+                  </div>
+                )}
+
+                <div
+                  className={`absolute font-bold text-white/85 drop-shadow-md pointer-events-none ${
+                    localAsPip ? "bottom-1.5 left-2 text-3xs" : "bottom-4 left-4 text-xs"
+                  }`}
+                >
+                  You
+                </div>
+              </div>
+            </>
+          );
+        })()}
 
         {/* Warning / Reconnecting / Low Balance Banners */}
         <div className="absolute top-20 left-4 right-4 z-20 flex flex-col items-center gap-2 pointer-events-none">
@@ -367,9 +428,9 @@ function VideoCallScreen() {
           )}
         </div>
 
-        {/* Slideout In-Call Chat Panel */}
+        {/* Slideout In-Call Chat Panel (compact bottom sheet on mobile so live video stays visible) */}
         {showChat && (
-          <div className="absolute top-16 sm:top-20 bottom-3 left-3 right-3 sm:left-auto sm:right-4 z-40 sm:w-96 rounded-3xl overflow-hidden shadow-2xl border border-white/15 bg-slate-900/95 backdrop-blur-xl">
+          <div className="absolute bottom-2 left-2.5 right-2.5 h-[44dvh] max-h-[340px] min-h-[210px] sm:top-20 sm:bottom-3 sm:left-auto sm:right-4 sm:h-auto sm:max-h-none sm:w-96 z-40 rounded-3xl overflow-hidden shadow-2xl border border-white/15 bg-slate-900/85 sm:bg-slate-900/95 backdrop-blur-xl">
             <CallChatPanel onClose={() => setShowChat(false)} />
           </div>
         )}
