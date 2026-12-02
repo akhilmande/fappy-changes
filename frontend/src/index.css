@@ -2247,7 +2247,17 @@ textarea {
    both the broadcast and player views. The wrapper is transparent and lets
    clicks fall through to the video; only the messages and input capture input. */
 .livestream-stage-wrap {
-  position: relative;
+  /* Positioning comes from Tailwind classes (relative when compact, fixed when fullscreen). */
+}
+
+.livestream-broadcast-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1060 !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  border-radius: 0 !important;
+  border: 0 !important;
 }
 
 .stream-chat {

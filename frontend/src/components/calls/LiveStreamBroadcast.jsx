@@ -143,6 +143,9 @@ function LiveStreamBroadcast() {
       }
       await emitWithAck("stream:started", { callId: id });
       await availabilityApi.setStatus(token, "streaming").catch(() => null);
+      if (typeof window !== "undefined" && window.innerWidth < 768) {
+        setIsFullscreen(true);
+      }
     } catch (err) {
       setError(err.response?.data?.message || err.message || "Failed to start stream");
     } finally {
@@ -336,25 +339,25 @@ function LiveStreamBroadcast() {
               <>
                 {/* Top Overlay HUD Bar */}
                 <div
-                  className={`absolute z-20 flex items-center justify-between gap-1.5 pointer-events-none ${
+                  className={`absolute z-20 flex items-center justify-between gap-1 pointer-events-none ${
                     isFullscreen
-                      ? "top-3 left-3 right-3 pt-[env(safe-area-inset-top)]"
-                      : "top-2 left-2 right-2 sm:top-3 sm:left-3 sm:right-3"
+                      ? "top-1.5 left-2 right-2 pt-[env(safe-area-inset-top)]"
+                      : "top-1 left-1.5 right-1.5 sm:top-2.5 sm:left-3 sm:right-3"
                   }`}
                 >
                   {/* Left Badges: LIVE, Duration, Viewers */}
                   <div className="flex items-center gap-1 sm:gap-2 min-w-0 pointer-events-auto">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full text-[10px] sm:text-xs font-extrabold bg-rose-600 text-white shadow-md shadow-rose-600/30 whitespace-nowrap shrink-0">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9.5px] sm:text-xs font-extrabold bg-rose-600 text-white shadow-md shadow-rose-600/30 whitespace-nowrap shrink-0">
                       <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-white animate-pulse" />
                       LIVE
                     </span>
 
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-black/60 backdrop-blur-md text-white border border-white/10 shadow-xs whitespace-nowrap shrink-0">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[9.5px] sm:text-xs font-bold bg-black/60 backdrop-blur-md text-white border border-white/10 shadow-xs whitespace-nowrap shrink-0">
                       <FiClock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-purple-400" />
                       {formatLiveTime(elapsed)}
                     </span>
 
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-black/60 backdrop-blur-md text-white border border-white/10 shadow-xs whitespace-nowrap shrink-0">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[9.5px] sm:text-xs font-bold bg-black/60 backdrop-blur-md text-white border border-white/10 shadow-xs whitespace-nowrap shrink-0">
                       <FiUsers className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-sky-400" />
                       <span>{viewerCount}</span>
                       <span className="hidden sm:inline">
@@ -366,16 +369,16 @@ function LiveStreamBroadcast() {
                   {/* Right Badges: Mic State, Connection, Fullscreen Toggle */}
                   <div className="flex items-center gap-1 sm:gap-2 shrink-0 pointer-events-auto">
                     {isMuted && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-semibold bg-rose-600/90 text-white shadow-xs whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[9.5px] sm:text-xs font-semibold bg-rose-600/90 text-white shadow-xs whitespace-nowrap">
                         <FiMicOff className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                         <span className="hidden sm:inline">Muted</span>
                       </span>
                     )}
 
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-medium bg-black/55 backdrop-blur-md text-slate-200 border border-white/10 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[9.5px] sm:text-xs font-medium bg-black/55 backdrop-blur-md text-slate-200 border border-white/10 whitespace-nowrap">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                      <span className="hidden xs:inline sm:inline">{connectionState}</span>
-                      <span className="xs:hidden sm:hidden">
+                      <span className="hidden sm:inline">{connectionState}</span>
+                      <span className="sm:hidden">
                         {connectionState === "CONNECTED" ? "OK" : connectionState}
                       </span>
                     </span>
@@ -383,14 +386,14 @@ function LiveStreamBroadcast() {
                     <button
                       type="button"
                       onClick={() => setIsFullscreen((prev) => !prev)}
-                      className="p-1.5 sm:p-2 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/15 backdrop-blur-md transition cursor-pointer shadow-xs"
+                      className="p-1 sm:p-2 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/15 backdrop-blur-md transition cursor-pointer shadow-xs"
                       title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
                       aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
                     >
                       {isFullscreen ? (
-                        <FiMinimize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                        <FiMinimize2 className="w-3 h-3 sm:w-4 sm:h-4" />
                       ) : (
-                        <FiMaximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                        <FiMaximize2 className="w-3 h-3 sm:w-4 sm:h-4" />
                       )}
                     </button>
                   </div>
