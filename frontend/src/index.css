@@ -2360,6 +2360,45 @@ textarea {
   padding: 9px 16px;
 }
 
+/* Compact live stream chat inside embedded mobile preview so video stays clear */
+@media (max-width: 640px) {
+  .livestream-broadcast-compact .stream-chat {
+    bottom: 6px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .livestream-broadcast-compact .stream-chat-messages {
+    max-height: 76px;
+    padding-top: 12px;
+    gap: 4px;
+  }
+  .livestream-broadcast-compact .stream-chat-body {
+    font-size: 0.74rem;
+    padding: 3px 8px;
+  }
+  .livestream-broadcast-compact .stream-chat-avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 0.7rem;
+  }
+  .livestream-broadcast-compact .stream-chat-input {
+    gap: 6px;
+  }
+  .livestream-broadcast-compact .stream-chat-input input {
+    padding: 5px 10px;
+    font-size: 0.76rem;
+  }
+  .livestream-broadcast-compact .stream-chat-input .btn {
+    padding: 5px 12px;
+    font-size: 0.76rem;
+  }
+}
+
+/* Keep comment bar cleanly above floating fullscreen controls */
+.livestream-broadcast-fullscreen .stream-chat {
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+}
+
 /* Move the viewer's "Leave Stream" control to the top-right so it doesn't
    collide with the chat input pinned to the bottom. */
 .livestream-viewer-overlay .call-controls {

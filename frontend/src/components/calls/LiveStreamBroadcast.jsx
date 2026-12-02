@@ -29,6 +29,8 @@ import {
   FiShield,
   FiInfo,
   FiExternalLink,
+  FiMaximize2,
+  FiMinimize2,
 } from "react-icons/fi";
 
 const formatLiveTime = (totalSeconds) => {
@@ -66,6 +68,16 @@ function LiveStreamBroadcast() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [showEndModal, setShowEndModal] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!isFullscreen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setIsFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isFullscreen]);
 
   const {
     startStream,
@@ -146,6 +158,7 @@ function LiveStreamBroadcast() {
       await emitWithAck("stream:ended", { callId }).catch(() => null);
       await endStream();
       await availabilityApi.setStatus(token, "online").catch(() => null);
+      setIsFullscreen(false);
       setCallId(null);
     } catch (err) {
       setError(err.message || "Failed to end stream");
@@ -176,19 +189,19 @@ function LiveStreamBroadcast() {
   const activeError = error || streamError;
 
   return (
-    <div className="w-full max-w-[1350px] mx-auto py-6 px-4 sm:px-6 space-y-6">
+    <div className="w-full max-w-[1350px] mx-auto py-3 px-3 sm:py-6 sm:px-6 space-y-4 sm:space-y-6">
       {/* 1. Live Studio Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border-main)]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 border-b border-[var(--border-main)]">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-semibold tracking-wider uppercase text-purple-600 dark:text-purple-400 bg-purple-500/10 px-2.5 py-0.5 rounded-full">
+            <span className="text-[10px] sm:text-xs font-semibold tracking-wider uppercase text-purple-600 dark:text-purple-400 bg-purple-500/10 px-2.5 py-0.5 rounded-full">
               Live Broadcast Studio
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
             Live Studio
           </h1>
-          <p className="text-sm text-[var(--muted-text)] mt-1 max-w-xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-[var(--muted-text)] mt-0.5 sm:mt-1 max-w-xl leading-relaxed">
             Go live, connect with your audience, and manage your stream from one place.
           </p>
         </div>
@@ -246,9 +259,18 @@ function LiveStreamBroadcast() {
         {/* LEFT / MAIN (8 Columns): Video Stage + Live Information */}
         <div className="lg:col-span-8 space-y-6">
           {/* Main Video Stage Container */}
-          <div className="livestream-stage-wrap relative w-full aspect-video rounded-3xl overflow-hidden bg-[#0a0c13] border border-[var(--border-main)] shadow-lg flex items-center justify-center">
+          <div
+            className={`livestream-stage-wrap ${
+              isFullscreen
+                ? "livestream-broadcast-fullscreen fixed inset-0 z-[1060] h-[100dvh] w-full bg-black flex items-center justify-center overflow-hidden"
+                : "livestream-broadcast-compact relative w-full aspect-video rounded-2xl sm:rounded-3xl overflow-hidden bg-[#0a0c13] border border-[var(--border-main)] shadow-lg flex items-center justify-center"
+            }`}
+          >
             {/* Agora Video Render Surface — stays mounted so WebRTC can attach */}
-            <div ref={containerRef} className="absolute inset-0 w-full h-full object-cover" />
+            <div
+              ref={containerRef}
+              className="absolute inset-0 w-full h-full [&_video]:w-full [&_video]:h-full [&_video]:object-cover"
+            />
 
             {/* Offline Preview State: Polished graphical preview instead of empty black screen */}
             {!live && streamStatus !== "connecting" && (
@@ -313,44 +335,197 @@ function LiveStreamBroadcast() {
             {live && (
               <>
                 {/* Top Overlay HUD Bar */}
-                <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+                <div
+                  className={`absolute z-20 flex items-center justify-between gap-1.5 pointer-events-none ${
+                    isFullscreen
+                      ? "top-3 left-3 right-3 pt-[env(safe-area-inset-top)]"
+                      : "top-2 left-2 right-2 sm:top-3 sm:left-3 sm:right-3"
+                  }`}
+                >
                   {/* Left Badges: LIVE, Duration, Viewers */}
-                  <div className="flex items-center gap-2 pointer-events-auto">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-rose-600 text-white shadow-md shadow-rose-600/30">
-                      <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                  <div className="flex items-center gap-1 sm:gap-2 min-w-0 pointer-events-auto">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full text-[10px] sm:text-xs font-extrabold bg-rose-600 text-white shadow-md shadow-rose-600/30 whitespace-nowrap shrink-0">
+                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-white animate-pulse" />
                       LIVE
                     </span>
 
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-black/60 backdrop-blur-md text-white border border-white/10 shadow-xs">
-                      <FiClock className="w-3 h-3 text-purple-400" />
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-black/60 backdrop-blur-md text-white border border-white/10 shadow-xs whitespace-nowrap shrink-0">
+                      <FiClock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-purple-400" />
                       {formatLiveTime(elapsed)}
                     </span>
 
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-black/60 backdrop-blur-md text-white border border-white/10 shadow-xs">
-                      <FiUsers className="w-3 h-3 text-sky-400" />
-                      {viewerCount} {viewerCount === 1 ? "viewer" : "viewers"}
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-black/60 backdrop-blur-md text-white border border-white/10 shadow-xs whitespace-nowrap shrink-0">
+                      <FiUsers className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-sky-400" />
+                      <span>{viewerCount}</span>
+                      <span className="hidden sm:inline">
+                        {viewerCount === 1 ? "viewer" : "viewers"}
+                      </span>
                     </span>
                   </div>
 
-                  {/* Right Badges: Mic/Cam State Indicators */}
-                  <div className="flex items-center gap-2 pointer-events-auto">
+                  {/* Right Badges: Mic State, Connection, Fullscreen Toggle */}
+                  <div className="flex items-center gap-1 sm:gap-2 shrink-0 pointer-events-auto">
                     {isMuted && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-600/90 text-white shadow-xs">
-                        <FiMicOff className="w-3 h-3" />
-                        Muted
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-semibold bg-rose-600/90 text-white shadow-xs whitespace-nowrap">
+                        <FiMicOff className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                        <span className="hidden sm:inline">Muted</span>
                       </span>
                     )}
 
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-black/50 backdrop-blur-md text-slate-300 border border-white/10">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-medium bg-black/55 backdrop-blur-md text-slate-200 border border-white/10 whitespace-nowrap">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                      {connectionState}
+                      <span className="hidden xs:inline sm:inline">{connectionState}</span>
+                      <span className="xs:hidden sm:hidden">
+                        {connectionState === "CONNECTED" ? "OK" : connectionState}
+                      </span>
                     </span>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsFullscreen((prev) => !prev)}
+                      className="p-1.5 sm:p-2 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/15 backdrop-blur-md transition cursor-pointer shadow-xs"
+                      title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+                      aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+                    >
+                      {isFullscreen ? (
+                        <FiMinimize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      ) : (
+                        <FiMaximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      )}
+                    </button>
                   </div>
                 </div>
 
                 {/* Real-time Stream Chat Overlay */}
                 <StreamChat callId={callId} />
+
+                {/* Fullscreen Bottom Floating Controls */}
+                {isFullscreen && (
+                  <div className="absolute bottom-3 left-0 right-0 z-[1030] px-3 pb-[env(safe-area-inset-bottom)] flex items-center justify-center pointer-events-none">
+                    <div className="pointer-events-auto flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-black/65 backdrop-blur-xl border border-white/15 shadow-2xl">
+                      <button
+                        type="button"
+                        onClick={toggleAudio}
+                        className={`p-2.5 rounded-xl text-white transition cursor-pointer ${
+                          isMuted ? "bg-rose-600 hover:bg-rose-700" : "bg-white/15 hover:bg-white/25"
+                        }`}
+                        title={isMuted ? "Unmute Mic" : "Mute Mic"}
+                        aria-label={isMuted ? "Unmute Mic" : "Mute Mic"}
+                      >
+                        {isMuted ? <FiMicOff className="w-4 h-4" /> : <FiMic className="w-4 h-4" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={toggleVideo}
+                        className={`p-2.5 rounded-xl text-white transition cursor-pointer ${
+                          isCameraOff ? "bg-rose-600 hover:bg-rose-700" : "bg-white/15 hover:bg-white/25"
+                        }`}
+                        title={isCameraOff ? "Turn Camera On" : "Turn Camera Off"}
+                        aria-label={isCameraOff ? "Turn Camera On" : "Turn Camera Off"}
+                      >
+                        {isCameraOff ? (
+                          <FiVideoOff className="w-4 h-4" />
+                        ) : (
+                          <FiVideo className="w-4 h-4" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setIsFullscreen(false)}
+                        className="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
+                        title="Exit Fullscreen"
+                        aria-label="Exit Fullscreen"
+                      >
+                        <FiMinimize2 className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowEndModal(true)}
+                        disabled={busy}
+                        className="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                        title="End Live Stream"
+                      >
+                        <FiSquare className="w-3.5 h-3.5 fill-white" />
+                        <span>End</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </>
+            )}
+          </div>
+
+          {/* Mobile Quick Stream Controls (immediately under video so no scrolling needed) */}
+          <div className="lg:hidden">
+            {!live ? (
+              <button
+                type="button"
+                onClick={handleStart}
+                disabled={busy}
+                className="w-full py-3 px-4 rounded-2xl font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-md shadow-purple-600/25 active:scale-98 transition-all flex items-center justify-center gap-2 text-sm cursor-pointer disabled:opacity-60"
+              >
+                {busy ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Starting Stream...</span>
+                  </>
+                ) : (
+                  <>
+                    <FiPlay className="w-4 h-4 fill-white" />
+                    <span>Go Live Now</span>
+                  </>
+                )}
+              </button>
+            ) : (
+              <div className="grid grid-cols-4 gap-2">
+                <button
+                  type="button"
+                  onClick={toggleAudio}
+                  className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-2xl text-xs font-bold border transition cursor-pointer ${
+                    isMuted
+                      ? "bg-rose-500/15 text-rose-500 border-rose-500/35"
+                      : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)]"
+                  }`}
+                >
+                  {isMuted ? <FiMicOff className="w-4 h-4" /> : <FiMic className="w-4 h-4" />}
+                  <span>{isMuted ? "Unmute" : "Mic"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleVideo}
+                  className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-2xl text-xs font-bold border transition cursor-pointer ${
+                    isCameraOff
+                      ? "bg-rose-500/15 text-rose-500 border-rose-500/35"
+                      : "bg-[var(--surface-main)] text-[var(--text-primary)] border-[var(--border-main)]"
+                  }`}
+                >
+                  {isCameraOff ? <FiVideoOff className="w-4 h-4" /> : <FiVideo className="w-4 h-4" />}
+                  <span>{isCameraOff ? "Cam Off" : "Cam"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsFullscreen(true)}
+                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-2xl text-xs font-bold bg-[var(--surface-main)] text-[var(--text-primary)] border border-[var(--border-main)] transition cursor-pointer"
+                >
+                  <FiMaximize2 className="w-4 h-4 text-purple-500" />
+                  <span>Full</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowEndModal(true)}
+                  disabled={busy}
+                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-2xl text-xs font-bold bg-rose-600 text-white shadow-sm transition cursor-pointer disabled:opacity-60"
+                >
+                  <FiSquare className="w-3.5 h-3.5 fill-white" />
+                  <span>End</span>
+                </button>
+              </div>
             )}
           </div>
 
@@ -600,7 +775,7 @@ function LiveStreamBroadcast() {
       {/* 4. End Stream Confirmation Modal */}
       {showEndModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
+          className="fixed inset-0 z-[1070] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
           onClick={() => setShowEndModal(false)}
           role="dialog"
           aria-modal="true"
