@@ -12,7 +12,8 @@ import {
   FiActivity,
   FiAlertCircle,
 } from "react-icons/fi";
-import { postsApi } from "../api/client";
+import { postsApi, availabilityApi } from "../api/client";
+import { subscribeSocketEvent } from "../services/socket";
 import { toastShown } from "../features/ui/toastSlice";
 
 // Components
@@ -49,6 +50,7 @@ function HomePage() {
 
   // Posts Feed State
   const [posts, setPosts] = useState([]);
+  const [onlineStatusById, setOnlineStatusById] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -201,6 +203,53 @@ function HomePage() {
   useEffect(() => {
     fetchFeed();
   }, [fetchFeed]);
+
+  // Keep creator presence badges in the Home feed and discovery sidebar accurate.
+  useEffect(() => {
+    if (!token) {
+      setOnlineStatusById(null);
+      return undefined;
+    }
+    let cancelled = false;
+
+    const refreshOnline = async () => {
+      try {
+        const res = await availabilityApi.online(token, { limit: 100 });
+        if (cancelled) return;
+        const creators = res.data?.data?.creators || [];
+        const next = {};
+        creators.forEach((c) => {
+          const id = c.userId || c.id;
+          if (id) next[id] = c.status || "online";
+        });
+        setOnlineStatusById(next);
+      } catch {
+        // best-effort presence sync
+      }
+    };
+
+    refreshOnline();
+
+    const unsubUpdate = subscribeSocketEvent("availability:update", ({ userId, isOnline, status }) => {
+      if (!userId) return;
+      setOnlineStatusById((prev) => {
+        const next = { ...prev };
+        if (isOnline || (status && status !== "offline")) {
+          next[userId] = status || "online";
+        } else {
+          delete next[userId];
+        }
+        return next;
+      });
+    });
+    const unsubConnect = subscribeSocketEvent("connect", refreshOnline);
+
+    return () => {
+      cancelled = true;
+      unsubUpdate();
+      unsubConnect();
+    };
+  }, [token]);
 
   // When a new post is created in composer or modal, prepend it immediately
   const handlePostCreated = useCallback((newPost) => {
@@ -513,6 +562,7 @@ function HomePage() {
                       <HomePostCard
                         key={post.id}
                         post={post}
+                        creatorStatus={onlineStatusById?.[post.creator?.id]}
                         onLikeChange={handlePostLikeChange}
                         onShareClick={handleShareClick}
                         onTipClick={handleTipClick}
@@ -534,6 +584,7 @@ function HomePage() {
           <div className="hidden xl:block">
             <HomeDiscoverSidebar
               searchQuery={searchQuery}
+              onlineStatusById={onlineStatusById}
               onSearchChange={(q) => setSearchQuery(q)}
               onTagClick={(tag) => setSelectedTag(tag)}
               onPostSelect={(post) => {

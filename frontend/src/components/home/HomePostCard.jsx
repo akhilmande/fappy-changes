@@ -35,6 +35,7 @@ const formatTimeAgo = (isoDate) => {
 
 function HomePostCard({
   post,
+  creatorStatus,
   onLikeChange,
   onShareClick,
   onTipClick,
@@ -439,7 +440,17 @@ function HomePostCard({
                   e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(creatorName)}&background=7c3aed&color=fff`;
                 }}
               />
-              <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[var(--surface-main)]" />
+              {creatorStatus === "streaming" ? (
+                <span
+                  className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-red-500 border-2 border-[var(--surface-main)] animate-pulse"
+                  title="Streaming Live"
+                />
+              ) : creatorStatus && creatorStatus !== "offline" ? (
+                <span
+                  className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[var(--surface-main)]"
+                  title="Online"
+                />
+              ) : null}
             </div>
           </Link>
 

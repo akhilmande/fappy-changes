@@ -9,7 +9,7 @@ import crypto from "crypto";
 const getConfig = () => ({
   token: process.env.JETPE_USER_TOKEN || "",
   webhookSecret: process.env.JETPE_WEBHOOK_SECRET || "",
-  apiBase: (process.env.JETPE_API_BASE || "https://jetpe.site/api").replace(/\/$/, ""),
+  apiBase: (process.env.JETPE_API_BASE || "https://jetpe.store/api").replace(/\/$/, ""),
 });
 
 // Jetpe speaks application/x-www-form-urlencoded, not JSON. This helper posts a
@@ -17,12 +17,18 @@ const getConfig = () => ({
 // gateway's status + parsed body so callers can branch on it.
 const postForm = async (path, fields) => {
   const { apiBase } = getConfig();
-  const res = await fetch(`${apiBase}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams(fields).toString(),
-    signal: AbortSignal.timeout(15000),
-  });
+  let res;
+  try {
+    res = await fetch(`${apiBase}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(fields).toString(),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (err) {
+    const detail = err?.cause?.code || err?.cause?.message;
+    throw new Error(detail ? `${err.message} (${detail})` : err.message);
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

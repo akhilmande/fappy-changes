@@ -23,6 +23,7 @@ const DEFAULT_COVERS = [
 
 function HomeDiscoverSidebar({
   searchQuery = "",
+  onlineStatusById,
   onSearchChange,
   onTagClick,
   onPostSelect,
@@ -195,11 +196,26 @@ function HomeDiscoverSidebar({
                       }}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[var(--surface-soft)]/60 via-transparent to-black/20 pointer-events-none" />
-                    {creator.isOnline && (
-                      <span className="absolute top-2 right-2.5 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 backdrop-blur-xs z-10">
-                        Online
-                      </span>
-                    )}
+                    {(() => {
+                      const liveStatus = onlineStatusById
+                        ? onlineStatusById[creator.userId]
+                        : creator.status || (creator.isOnline ? "online" : "offline");
+                      if (liveStatus === "streaming") {
+                        return (
+                          <span className="absolute top-2 right-2.5 px-2 py-0.5 rounded-full text-[9px] font-bold bg-red-600/90 text-white border border-red-400/40 backdrop-blur-xs z-10">
+                            LIVE
+                          </span>
+                        );
+                      }
+                      if (liveStatus && liveStatus !== "offline") {
+                        return (
+                          <span className="absolute top-2 right-2.5 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 backdrop-blur-xs z-10">
+                            Online
+                          </span>
+                        );
+                      }
+                      return null;
+                    })()}
                   </div>
 
                   {/* Creator Info & Avatar */}
