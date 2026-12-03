@@ -172,7 +172,7 @@ function HomePage() {
             }
             return p;
           });
-        } catch {}
+        } catch { }
 
         let combined = fetched;
 
@@ -188,7 +188,7 @@ function HomePage() {
       } catch (err) {
         setError(
           err.response?.data?.message ||
-            "Unable to load the feed. Check connection and refresh."
+          "Unable to load the feed. Check connection and refresh."
         );
       } finally {
         setLoading(false);
@@ -230,7 +230,7 @@ function HomePage() {
     });
 
     if (token) {
-      postsApi.share(token, post.id).catch(() => {});
+      postsApi.share(token, post.id).catch(() => { });
     }
   }, [token]);
 
@@ -274,7 +274,7 @@ function HomePage() {
       {/* Container: 3-column Layout on Desktop */}
       <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6">
         <div className="flex justify-center gap-6 lg:gap-8">
-          
+
           {/* ========================================================
               LEFT COLUMN: Sticky Navigation Sidebar (Desktop)
              ======================================================== */}
@@ -302,230 +302,228 @@ function HomePage() {
                     <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--text-primary)]">
                       HOME
                     </h1>
-                {totalPosts > 0 && !loading && (
-                  <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--surface-soft)] border border-[var(--border-main)] text-[var(--muted-text)]">
-                    {totalPosts} {totalPosts === 1 ? "post" : "posts"}
-                  </span>
-                )}
-              </div>
-
-              {/* Refresh Feed Button */}
-              <button
-                type="button"
-                onClick={() => fetchFeed(true)}
-                disabled={refreshing || loading}
-                className="p-2 rounded-xl text-[var(--muted-text)] hover:text-purple-400 hover:bg-[var(--surface-soft)] transition cursor-pointer disabled:opacity-50"
-                title="Refresh feed"
-                aria-label="Refresh feed"
-              >
-                <FiRefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin text-purple-400" : ""}`} />
-              </button>
-            </div>
-
-            {/* 2. Feed Tabs: "For You" | "Following" | "Latest" */}
-            <div className="flex items-center justify-between gap-2 mb-5 p-1 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-main)]">
-              <div className="flex items-center gap-1 sm:gap-2 flex-1">
-                {[
-                  { key: "for-you", label: "For You" },
-                  { key: "following", label: "Following" },
-                  { key: "latest", label: "Latest" },
-                ].map((tab) => {
-                  const isActive = activeTab === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => {
-                        setActiveTab(tab.key);
-                        setActiveNav("home");
-                      }}
-                      className={`flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-center ${
-                        isActive
-                          ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-600/30"
-                          : "text-[var(--muted-text)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-main)]"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Bookmarks quick tab if has bookmarked */}
-              {bookmarkedPostIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("bookmarks");
-                    setActiveNav("bookmarks");
-                  }}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
-                    activeTab === "bookmarks"
-                      ? "bg-purple-600 text-white shadow-md"
-                      : "text-[var(--muted-text)] hover:text-[var(--text-primary)]"
-                  }`}
-                  title="View Saved Posts"
-                >
-                  <FiBookmark className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Saved</span>
-                  <span>({bookmarkedPostIds.length})</span>
-                </button>
-              )}
-            </div>
-
-            {/* Active Tag or Search Filter Pill */}
-            {(selectedTag || searchQuery) && (
-              <div className="mb-4 flex items-center gap-2 flex-wrap">
-                {selectedTag && (
-                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-600/20 text-purple-300 border border-purple-500/40">
-                    <FiTag className="w-3 h-3" />
-                    <span>#{selectedTag}</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedTag("")}
-                      className="ml-1 hover:text-white cursor-pointer"
-                    >
-                      <FiX className="w-3.5 h-3.5" />
-                    </button>
+                    {totalPosts > 0 && !loading && (
+                      <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--surface-soft)] border border-[var(--border-main)] text-[var(--muted-text)]">
+                        {totalPosts} {totalPosts === 1 ? "post" : "posts"}
+                      </span>
+                    )}
                   </div>
-                )}
-                {searchQuery && (
-                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-600/20 text-indigo-300 border border-indigo-500/40">
-                    <FiSearch className="w-3 h-3" />
-                    <span>&ldquo;{searchQuery}&rdquo;</span>
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery("")}
-                      className="ml-1 hover:text-white cursor-pointer"
-                    >
-                      <FiX className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
 
-            {/* 3. Post Composer (Inline) */}
-            <HomeComposer onPostCreated={handlePostCreated} inline={true} />
-
-            {/* 4. Feed Content / Posts List */}
-            {error && (
-              <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs sm:text-sm mb-6 flex items-start gap-3">
-                <FiAlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <p className="font-semibold">{error}</p>
+                  {/* Refresh Feed Button */}
                   <button
                     type="button"
-                    onClick={() => fetchFeed()}
-                    className="mt-2 text-xs font-bold text-white bg-rose-600 px-3 py-1.5 rounded-lg hover:bg-rose-500 cursor-pointer"
+                    onClick={() => fetchFeed(true)}
+                    disabled={refreshing || loading}
+                    className="p-2 rounded-xl text-[var(--muted-text)] hover:text-purple-400 hover:bg-[var(--surface-soft)] transition cursor-pointer disabled:opacity-50"
+                    title="Refresh feed"
+                    aria-label="Refresh feed"
                   >
-                    Retry Loading
+                    <FiRefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin text-purple-400" : ""}`} />
                   </button>
                 </div>
-              </div>
-            )}
 
-            {loading ? (
-              /* Loading Skeletons */
-              <div className="flex flex-col gap-5">
-                {[1, 2, 3].map((n) => (
-                  <div
-                    key={n}
-                    className="rounded-3xl border border-[var(--border-main)] bg-[var(--surface-main)] p-5 animate-pulse flex flex-col gap-4"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-full bg-[var(--surface-soft)] shrink-0" />
-                      <div className="flex-1 space-y-2">
-                        <div className="h-4 bg-[var(--surface-soft)] rounded w-1/3" />
-                        <div className="h-3 bg-[var(--surface-soft)] rounded w-1/4" />
-                      </div>
-                    </div>
-                    <div className="h-16 bg-[var(--surface-soft)] rounded-xl" />
-                    <div className="h-48 bg-[var(--surface-soft)] rounded-2xl" />
+                {/* 2. Feed Tabs: "For You" | "Following" | "Latest" */}
+                <div className="flex items-center justify-between gap-2 mb-5 p-1 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-main)]">
+                  <div className="flex items-center gap-1 sm:gap-2 flex-1">
+                    {[
+                      { key: "for-you", label: "For You" },
+                      { key: "following", label: "Following" },
+                      { key: "latest", label: "Latest" },
+                    ].map((tab) => {
+                      const isActive = activeTab === tab.key;
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          onClick={() => {
+                            setActiveTab(tab.key);
+                            setActiveNav("home");
+                          }}
+                          className={`flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-center ${isActive
+                            ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-600/30"
+                            : "text-[var(--muted-text)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-main)]"
+                            }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
-            ) : displayedPosts.length === 0 ? (
-              /* Empty Feed State */
-              <div className="rounded-3xl border border-[var(--border-main)] bg-[var(--surface-main)] p-8 sm:p-12 text-center flex flex-col items-center justify-center my-4">
-                <div className="w-16 h-16 rounded-3xl bg-[var(--surface-soft)] border border-[var(--border-main)] flex items-center justify-center text-purple-400 mb-4 shadow-inner">
-                  {activeTab === "bookmarks" ? (
-                    <FiBookmark className="w-8 h-8" />
-                  ) : activeTab === "following" ? (
-                    <FiUsers className="w-8 h-8" />
-                  ) : (
-                    <FiActivity className="w-8 h-8" />
+
+                  {/* Bookmarks quick tab if has bookmarked */}
+                  {bookmarkedPostIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("bookmarks");
+                        setActiveNav("bookmarks");
+                      }}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1 ${activeTab === "bookmarks"
+                        ? "bg-purple-600 text-white shadow-md"
+                        : "text-[var(--muted-text)] hover:text-[var(--text-primary)]"
+                        }`}
+                      title="View Saved Posts"
+                    >
+                      <FiBookmark className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Saved</span>
+                      <span>({bookmarkedPostIds.length})</span>
+                    </button>
                   )}
                 </div>
 
-                <h3 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">
-                  {activeTab === "bookmarks"
-                    ? "No saved bookmarks yet"
-                    : activeTab === "following"
-                    ? "Your Following feed is quiet"
-                    : searchQuery || selectedTag
-                    ? "No posts found matching filter"
-                    : "No posts yet"}
-                </h3>
-
-                <p className="text-xs sm:text-sm text-[var(--muted-text)] max-w-sm mt-1.5 mb-5 leading-relaxed">
-                  {activeTab === "bookmarks"
-                    ? "Tap the bookmark icon on any post card to save it here for quick access."
-                    : activeTab === "following"
-                    ? "Follow more creators to curate your personalized stream of updates."
-                    : searchQuery || selectedTag
-                    ? "Try adjusting your search terms or clearing tag filters."
-                    : "Be the first to share something amazing or explore creators!"}
-                </p>
-
-                {activeTab === "following" ? (
-                  <Link
-                    to="/fan/online"
-                    className="px-5 py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 shadow-md shadow-purple-600/30 no-underline"
-                  >
-                    Discover Creators to Follow
-                  </Link>
-                ) : searchQuery || selectedTag ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery("");
-                      setSelectedTag("");
-                    }}
-                    className="px-5 py-2.5 rounded-full text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 transition cursor-pointer"
-                  >
-                    Clear All Filters
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setCreatePostOpen(true)}
-                    className="px-5 py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 shadow-md shadow-purple-600/30 transition cursor-pointer"
-                  >
-                    Create First Post
-                  </button>
+                {/* Active Tag or Search Filter Pill */}
+                {(selectedTag || searchQuery) && (
+                  <div className="mb-4 flex items-center gap-2 flex-wrap">
+                    {selectedTag && (
+                      <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-600/20 text-purple-300 border border-purple-500/40">
+                        <FiTag className="w-3 h-3" />
+                        <span>#{selectedTag}</span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTag("")}
+                          className="ml-1 hover:text-white cursor-pointer"
+                        >
+                          <FiX className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                    {searchQuery && (
+                      <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-600/20 text-indigo-300 border border-indigo-500/40">
+                        <FiSearch className="w-3 h-3" />
+                        <span>&ldquo;{searchQuery}&rdquo;</span>
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery("")}
+                          className="ml-1 hover:text-white cursor-pointer"
+                        >
+                          <FiX className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
-              </div>
-            ) : (
-              /* Posts Feed */
-              <div className="w-full flex flex-col gap-5">
-                {displayedPosts.map((post) => (
-                  <HomePostCard
-                    key={post.id}
-                    post={post}
-                    onLikeChange={handlePostLikeChange}
-                    onShareClick={handleShareClick}
-                    onTipClick={handleTipClick}
-                    isBookmarked={bookmarkedPostIds.includes(post.id)}
-                    onBookmarkToggle={handleToggleBookmark}
-                    onTagClick={(tag) => setSelectedTag(tag)}
-                    onDelete={handlePostDeleted}
-                  />
-                ))}
-              </div>
-            )}
+
+                {/* 3. Post Composer (Inline) */}
+                <HomeComposer onPostCreated={handlePostCreated} inline={true} />
+
+                {/* 4. Feed Content / Posts List */}
+                {error && (
+                  <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs sm:text-sm mb-6 flex items-start gap-3">
+                    <FiAlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="font-semibold">{error}</p>
+                      <button
+                        type="button"
+                        onClick={() => fetchFeed()}
+                        className="mt-2 text-xs font-bold text-white bg-rose-600 px-3 py-1.5 rounded-lg hover:bg-rose-500 cursor-pointer"
+                      >
+                        Retry Loading
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {loading ? (
+                  /* Loading Skeletons */
+                  <div className="flex flex-col gap-5">
+                    {[1, 2, 3].map((n) => (
+                      <div
+                        key={n}
+                        className="rounded-3xl border border-[var(--border-main)] bg-[var(--surface-main)] p-5 animate-pulse flex flex-col gap-4"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-11 h-11 rounded-full bg-[var(--surface-soft)] shrink-0" />
+                          <div className="flex-1 space-y-2">
+                            <div className="h-4 bg-[var(--surface-soft)] rounded w-1/3" />
+                            <div className="h-3 bg-[var(--surface-soft)] rounded w-1/4" />
+                          </div>
+                        </div>
+                        <div className="h-16 bg-[var(--surface-soft)] rounded-xl" />
+                        <div className="h-48 bg-[var(--surface-soft)] rounded-2xl" />
+                      </div>
+                    ))}
+                  </div>
+                ) : displayedPosts.length === 0 ? (
+                  /* Empty Feed State */
+                  <div className="rounded-3xl border border-[var(--border-main)] bg-[var(--surface-main)] p-8 sm:p-12 text-center flex flex-col items-center justify-center my-4">
+                    <div className="w-16 h-16 rounded-3xl bg-[var(--surface-soft)] border border-[var(--border-main)] flex items-center justify-center text-purple-400 mb-4 shadow-inner">
+                      {activeTab === "bookmarks" ? (
+                        <FiBookmark className="w-8 h-8" />
+                      ) : activeTab === "following" ? (
+                        <FiUsers className="w-8 h-8" />
+                      ) : (
+                        <FiActivity className="w-8 h-8" />
+                      )}
+                    </div>
+
+                    <h3 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">
+                      {activeTab === "bookmarks"
+                        ? "No saved bookmarks yet"
+                        : activeTab === "following"
+                          ? "Your Following feed is quiet"
+                          : searchQuery || selectedTag
+                            ? "No posts found matching filter"
+                            : "No posts yet"}
+                    </h3>
+
+                    <p className="text-xs sm:text-sm text-[var(--muted-text)] max-w-sm mt-1.5 mb-5 leading-relaxed">
+                      {activeTab === "bookmarks"
+                        ? "Tap the bookmark icon on any post card to save it here for quick access."
+                        : activeTab === "following"
+                          ? "Follow more creators to curate your personalized stream of updates."
+                          : searchQuery || selectedTag
+                            ? "Try adjusting your search terms or clearing tag filters."
+                            : "Be the first to share something amazing or explore creators!"}
+                    </p>
+
+                    {activeTab === "following" ? (
+                      <Link
+                        to="/fan/online"
+                        className="px-5 py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 shadow-md shadow-purple-600/30 no-underline"
+                      >
+                        Discover Creators to Follow
+                      </Link>
+                    ) : searchQuery || selectedTag ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setSelectedTag("");
+                        }}
+                        className="px-5 py-2.5 rounded-full text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 transition cursor-pointer"
+                      >
+                        Clear All Filters
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setCreatePostOpen(true)}
+                        className="px-5 py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 shadow-md shadow-purple-600/30 transition cursor-pointer"
+                      >
+                        Create First Post
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  /* Posts Feed */
+                  <div className="w-full flex flex-col gap-5">
+                    {displayedPosts.map((post) => (
+                      <HomePostCard
+                        key={post.id}
+                        post={post}
+                        onLikeChange={handlePostLikeChange}
+                        onShareClick={handleShareClick}
+                        onTipClick={handleTipClick}
+                        isBookmarked={bookmarkedPostIds.includes(post.id)}
+                        onBookmarkToggle={handleToggleBookmark}
+                        onTagClick={(tag) => setSelectedTag(tag)}
+                        onDelete={handlePostDeleted}
+                      />
+                    ))}
+                  </div>
+                )}
               </>
             )}
           </main>
@@ -533,7 +531,7 @@ function HomePage() {
           {/* ========================================================
               RIGHT COLUMN: Sticky Discovery Sidebar (Desktop)
              ======================================================== */}
-          <div className="hidden lg:block">
+          <div className="hidden xl:block">
             <HomeDiscoverSidebar
               searchQuery={searchQuery}
               onSearchChange={(q) => setSearchQuery(q)}

@@ -377,7 +377,7 @@ function FanProfile() {
 
   return (
     <div className="w-full max-w-[1140px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-in fade-in duration-200">
-      
+
       {/* ── Page Title & Breadcrumb header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[var(--border-main)]/60">
         <div>
@@ -979,7 +979,7 @@ function FanProfile() {
           onClick={cancelEditProfile}
         >
           <div
-            className="w-full max-w-lg bg-[var(--surface-card)] border border-[var(--border-main)] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            className="w-full max-w-lg bg-[var(--surface-card)] border border-[var(--border-main)] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] mb-10"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -1120,7 +1120,7 @@ function FanProfile() {
                 <button
                   type="submit"
                   disabled={profileSubmitting || avatarPhotoSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-bold transition cursor-pointer disabled:opacity-50 flex items-center gap-2 shadow-sm"
+                  classsName="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-bold transition cursor-pointer disabled:opacity-50 shadow-sm"
                 >
                   {profileSubmitting ? (
                     <>
