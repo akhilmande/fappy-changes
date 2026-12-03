@@ -6,6 +6,7 @@ import * as walletService from "./wallet.service.js";
 import * as settingsService from "./settings.service.js";
 import { isSubscribed } from "./subscription.service.js";
 import * as availabilityService from "./availability.service.js";
+import { isUserConnected } from "../sockets/registry.js";
 import redisClient from "../config/redis.js";
 
 // HTTP 402 Payment Required. Thrown when the paying viewer can't cover even one
@@ -423,11 +424,24 @@ export const updateCallStatus = async ({ callId, requesterId, status }) => {
     data.durationSec = startMs ? Math.max(0, Math.floor((endedAt.getTime() - startMs) / 1000)) : 0;
   }
 
-  return prisma.call.update({
+  const updated = await prisma.call.update({
     where: { id: callId },
     data,
     select: CALL_PUBLIC_FIELDS,
   });
+
+  if (updated.callType !== "LIVESTREAM" && TERMINAL_STATUSES.has(status)) {
+    [updated.callerId, updated.calleeId].forEach((uid) => {
+      if (!uid) return;
+      if (isUserConnected(uid)) {
+        availabilityService.setCreatorStatus(uid, "online").catch(() => null);
+      } else {
+        availabilityService.setCreatorOffline(uid).catch(() => null);
+      }
+    });
+  }
+
+  return updated;
 };
 
 // Mark the moment media actually connected (both sides joined the channel and
@@ -527,6 +541,21 @@ export const getActiveLivestreamForCreator = async ({ creatorUserId }) => {
   });
 
   return call;
+};
+
+// Cleans up orphaned 1:1 calls left in non-terminal states across a server restart.
+export const cleanupStalePrivateCallsOnBoot = async () => {
+  const result = await prisma.call.updateMany({
+    where: {
+      callType: { in: ["PRIVATE_CALL", "AUDIO_CALL"] },
+      status: { in: ["INITIATED", "RINGING", "ACCEPTED"] },
+    },
+    data: {
+      status: "ENDED",
+      endedAt: new Date(),
+    },
+  });
+  return result.count;
 };
 
 // Used by the socket layer on disconnect — find any in-progress call for this

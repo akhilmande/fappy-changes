@@ -35,8 +35,8 @@ export const attachHandlers = (io, socket) => {
   // Creators automatically become "online" when their socket connects (the
   // REST heartbeat covers reconnect cases too, but this fires faster).
   if (role === "CREATOR") {
-    availabilityService.setCreatorOnline(userId).then(() => {
-      broadcastStatus(io, userId, "online");
+    availabilityService.setCreatorOnline(userId).then((res) => {
+      broadcastStatus(io, userId, res?.status || "online");
     }).catch((err) => {
       console.error("[socket] setCreatorOnline failed:", err.message);
     });
@@ -215,12 +215,15 @@ export const attachHandlers = (io, socket) => {
           rateSnapshotPerMinute: call.rateSnapshotPerMinute,
         });
       }
-      // Restore both participants to "online" if they're still connected.
+      // Restore both participants to "online" if connected, or clear stale in_call.
       [call.callerId, call.calleeId].forEach((uid) => {
-        if (uid && registry.isUserConnected(uid)) {
+        if (!uid) return;
+        if (registry.isUserConnected(uid)) {
           availabilityService.setCreatorStatus(uid, "online").then(() => {
             broadcastStatus(io, uid, "online");
           }).catch(() => null);
+        } else {
+          availabilityService.setCreatorOffline(uid).catch(() => null);
         }
       });
       if (typeof ack === "function") {
@@ -231,6 +234,13 @@ export const attachHandlers = (io, socket) => {
         });
       }
     } catch (err) {
+      // Even if the call was already ended milliseconds earlier (409), ensure
+      // this participant is not left stuck in "in_call".
+      if (registry.isUserConnected(userId)) {
+        availabilityService.setCreatorStatus(userId, "online").then(() => {
+          broadcastStatus(io, userId, "online");
+        }).catch(() => null);
+      }
       if (typeof ack === "function") ack({ ok: false, reason: err.message });
     }
   });
@@ -647,6 +657,11 @@ export const attachHandlers = (io, socket) => {
             endedBy: removedUserId,
             reason: "peer_disconnected",
           });
+          if (c.callType !== "LIVESTREAM" && registry.isUserConnected(otherUserId)) {
+            availabilityService.setCreatorStatus(otherUserId, "online").then(() => {
+              broadcastStatus(io, otherUserId, "online");
+            }).catch(() => null);
+          }
         }
         // Also tell the world if a livestream just ended via disconnect.
         if (c.callType === "LIVESTREAM") {

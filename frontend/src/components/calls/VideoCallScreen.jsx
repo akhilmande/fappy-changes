@@ -27,6 +27,7 @@ import {
   callSummarySet,
 } from "../../features/calls/callsSlice";
 import { emitWithAck } from "../../services/socket";
+import { callsApi } from "../../api/client";
 import CallChatPanel from "./CallChatPanel";
 
 const formatDuration = (totalSeconds) => {
@@ -45,6 +46,7 @@ function VideoCallScreen() {
   const billedPoints = useSelector((state) => state.calls.callBilledPoints);
   const chatMessages = useSelector((state) => state.calls.chat.messages);
   const user = useSelector((state) => state.auth.user);
+  const token = useSelector((state) => state.auth.token);
   const wallet = useSelector((state) => state.wallet);
 
   const isCreator = user?.role === "creator";
@@ -130,7 +132,10 @@ function VideoCallScreen() {
     try {
       res = await emitWithAck("call:ended", { callId });
     } catch {
-      // socket disconnect cleanup fallback
+      // REST fallback if socket is disconnected/timed out so the creator never stays stuck "in_call"
+      if (token) {
+        await callsApi.updateStatus(token, callId, "ENDED").catch(() => null);
+      }
     }
 
     await leaveCall();

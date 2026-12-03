@@ -100,17 +100,17 @@ const pruneStaleIds = async (userIds) => {
         stillSocketConnected.flatMap((id) => [
           redisClient
             .set(lastSeenKey(id), nowStr, { EX: HEARTBEAT_TTL_SECONDS })
-            .catch(() => {}),
-          redisClient.expire(statusKey(id), HEARTBEAT_TTL_SECONDS).catch(() => {}),
+            .catch(() => { }),
+          redisClient.expire(statusKey(id), HEARTBEAT_TTL_SECONDS).catch(() => { }),
         ])
       );
     }
 
     if (stale.length) {
-      await redisClient.sRem(onlineSetKey(), stale).catch(() => {});
+      await redisClient.sRem(onlineSetKey(), stale).catch(() => { });
       // Status keys typically expire on their own TTL, but if a stale entry slipped
       // through somehow we explicitly clean it up to avoid drift.
-      await Promise.all(stale.map((id) => redisClient.del(statusKey(id)).catch(() => {})));
+      await Promise.all(stale.map((id) => redisClient.del(statusKey(id)).catch(() => { })));
     }
     return alive;
   } catch (err) {
@@ -133,6 +133,58 @@ const getActiveLiveHostIds = async (knownAliveSet) => {
   } catch {
     return [];
   }
+};
+
+// Returns Set of userIds currently in a live ACCEPTED 1:1 call where both
+// participants still hold active sockets (prevents stale "in_call" from locking
+// a creator after a crash, disconnect, or missed hangup).
+const getActiveInCallIds = async () => {
+  try {
+    const activeCalls = await prisma.call.findMany({
+      where: {
+        callType: { in: ["PRIVATE_CALL", "AUDIO_CALL"] },
+        status: "ACCEPTED",
+      },
+      select: { callerId: true, calleeId: true },
+    });
+    const ids = new Set();
+    activeCalls.forEach((c) => {
+      if (isUserConnected(c.callerId) && (!c.calleeId || isUserConnected(c.calleeId))) {
+        if (c.callerId) ids.add(c.callerId);
+        if (c.calleeId) ids.add(c.calleeId);
+      }
+    });
+    return ids;
+  } catch {
+    return new Set();
+  }
+};
+
+// Downgrade stale in_call / streaming back to online when no matching active
+// call or livestream exists in Postgres.
+const reconcileRichStatus = async (userId, rawStatus) => {
+  if (rawStatus === STATUS.IN_CALL) {
+    const active = await prisma.call.findFirst({
+      where: {
+        callType: { in: ["PRIVATE_CALL", "AUDIO_CALL"] },
+        status: "ACCEPTED",
+        OR: [{ callerId: userId }, { calleeId: userId }],
+      },
+      select: { callerId: true, calleeId: true },
+    }).catch(() => null);
+    if (!active || !isUserConnected(active.callerId) || (active.calleeId && !isUserConnected(active.calleeId))) {
+      return STATUS.ONLINE;
+    }
+    return STATUS.IN_CALL;
+  }
+  if (rawStatus === STATUS.STREAMING) {
+    const live = await prisma.call.findFirst({
+      where: { callerId: userId, callType: "LIVESTREAM", status: "LIVE" },
+      select: { id: true },
+    }).catch(() => null);
+    return live ? STATUS.STREAMING : STATUS.ONLINE;
+  }
+  return VALID_STATUSES.has(rawStatus) ? rawStatus : STATUS.ONLINE;
 };
 
 // Returns Map<userId, status> for all currently online/in_call/streaming
@@ -160,7 +212,34 @@ export const getOnlineStatusMap = async () => {
       }
     }
 
-    const liveHosts = await getActiveLiveHostIds(new Set(statusMap.keys()));
+    const [liveHosts, activeInCallIds] = await Promise.all([
+      getActiveLiveHostIds(new Set(statusMap.keys())),
+      getActiveInCallIds(),
+    ]);
+    const liveHostSet = new Set(liveHosts);
+
+    // Self-heal stale in_call / streaming states when no active session exists.
+    const staleHeals = [];
+    for (const [uid, st] of statusMap.entries()) {
+      if (st === STATUS.IN_CALL && !activeInCallIds.has(uid)) {
+        statusMap.set(uid, STATUS.ONLINE);
+        staleHeals.push(uid);
+      } else if (st === STATUS.STREAMING && !liveHostSet.has(uid)) {
+        statusMap.set(uid, STATUS.ONLINE);
+        staleHeals.push(uid);
+      }
+    }
+    if (staleHeals.length) {
+      staleHeals.forEach((uid) => {
+        if (!isRedisUsable()) {
+          const entry = memoryPresence.get(uid);
+          if (entry) entry.status = STATUS.ONLINE;
+        } else {
+          redisClient.set(statusKey(uid), STATUS.ONLINE, { EX: HEARTBEAT_TTL_SECONDS }).catch(() => {});
+        }
+      });
+    }
+
     liveHosts.forEach((id) => statusMap.set(id, STATUS.STREAMING));
 
     return statusMap;
@@ -176,8 +255,7 @@ export const getAliveOnlineSet = async () => {
 };
 
 // Heartbeat: marks a creator as ONLINE (default state) and refreshes TTL.
-// We keep the existing status if the creator was IN_CALL/STREAMING — the
-// heartbeat shouldn't downgrade a richer state.
+// Keeps IN_CALL/STREAMING only while a matching active session still exists.
 export const setCreatorOnline = async (userId) => {
   const profile = await prisma.creatorProfile.findUnique({
     where: { userId },
@@ -191,7 +269,7 @@ export const setCreatorOnline = async (userId) => {
   if (!isRedisUsable()) {
     pruneMemoryPresence();
     const existing = memoryPresence.get(userId)?.status;
-    const nextStatus = existing && VALID_STATUSES.has(existing) ? existing : STATUS.ONLINE;
+    const nextStatus = await reconcileRichStatus(userId, existing);
     const now = Date.now();
     memoryPresence.set(userId, {
       status: nextStatus,
@@ -203,13 +281,13 @@ export const setCreatorOnline = async (userId) => {
 
   try {
     const existing = await redisClient.get(statusKey(userId)).catch(() => null);
-    const nextStatus = existing && VALID_STATUSES.has(existing) ? existing : STATUS.ONLINE;
+    const nextStatus = await reconcileRichStatus(userId, existing);
 
     await redisClient.set(lastSeenKey(userId), Date.now().toString(), {
       EX: HEARTBEAT_TTL_SECONDS,
-    }).catch(() => {});
-    await redisClient.set(statusKey(userId), nextStatus, { EX: HEARTBEAT_TTL_SECONDS }).catch(() => {});
-    await redisClient.sAdd(onlineSetKey(), userId).catch(() => {});
+    }).catch(() => { });
+    await redisClient.set(statusKey(userId), nextStatus, { EX: HEARTBEAT_TTL_SECONDS }).catch(() => { });
+    await redisClient.sAdd(onlineSetKey(), userId).catch(() => { });
     return { userId, status: nextStatus, ttlSeconds: HEARTBEAT_TTL_SECONDS };
   } catch (err) {
     console.error("[availability] setCreatorOnline warning:", err.message);
@@ -222,9 +300,9 @@ export const setCreatorOffline = async (userId) => {
   memoryPresence.delete(userId);
   if (!isRedisUsable()) return { userId };
   try {
-    await redisClient.sRem(onlineSetKey(), userId).catch(() => {});
-    await redisClient.del(lastSeenKey(userId)).catch(() => {});
-    await redisClient.del(statusKey(userId)).catch(() => {});
+    await redisClient.sRem(onlineSetKey(), userId).catch(() => { });
+    await redisClient.del(lastSeenKey(userId)).catch(() => { });
+    await redisClient.del(statusKey(userId)).catch(() => { });
   } catch (err) {
     console.error("[availability] setCreatorOffline warning:", err.message);
   }
@@ -252,9 +330,9 @@ export const setCreatorStatus = async (userId, status) => {
     // Setting a status implies the creator is alive — refresh lastSeen too.
     await redisClient.set(lastSeenKey(userId), Date.now().toString(), {
       EX: HEARTBEAT_TTL_SECONDS,
-    }).catch(() => {});
-    await redisClient.set(statusKey(userId), status, { EX: HEARTBEAT_TTL_SECONDS }).catch(() => {});
-    await redisClient.sAdd(onlineSetKey(), userId).catch(() => {});
+    }).catch(() => { });
+    await redisClient.set(statusKey(userId), status, { EX: HEARTBEAT_TTL_SECONDS }).catch(() => { });
+    await redisClient.sAdd(onlineSetKey(), userId).catch(() => { });
   } catch (err) {
     console.error("[availability] setCreatorStatus warning:", err.message);
   }

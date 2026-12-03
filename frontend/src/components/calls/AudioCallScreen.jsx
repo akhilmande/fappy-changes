@@ -4,6 +4,7 @@ import CallFreeBadge from "./CallFreeBadge";
 import useAgoraAudioCall from "../../hooks/useAgoraAudioCall";
 import { activeCallEnded, callsErrorSet } from "../../features/calls/callsSlice";
 import { emitWithAck } from "../../services/socket";
+import { callsApi } from "../../api/client";
 import CallChatPanel from "./CallChatPanel";
 
 
@@ -27,6 +28,7 @@ function AudioCallScreen() {
   const dispatch = useDispatch();
   const activeCall = useSelector((state) => state.calls.activeCall);
   const billedPoints = useSelector((state) => state.calls.callBilledPoints);
+  const token = useSelector((state) => state.auth.token);
   const isCreator = useSelector((state) => state.auth.user?.role === "creator");
 
   const {
@@ -100,7 +102,9 @@ function AudioCallScreen() {
     try {
       await emitWithAck("call:ended", { callId: activeCall.callId });
     } catch {
-      // best-effort
+      if (token) {
+        await callsApi.updateStatus(token, activeCall.callId, "ENDED").catch(() => null);
+      }
     }
     await leaveCall();
     dispatch(activeCallEnded());

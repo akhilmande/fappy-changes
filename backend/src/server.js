@@ -7,6 +7,7 @@ import app from "./app.js";
 import prisma from "./config/prisma.js";
 import redisClient, { connectRedis } from "./config/redis.js";
 import { initSocket } from "./sockets/index.js";
+import { cleanupStalePrivateCallsOnBoot } from "./services/calls.service.js";
 
 const server = http.createServer(app);
 const PORT = process.env.PORT || 5000;
@@ -21,7 +22,11 @@ const startServer = async () => {
     await prisma.$connect();
     console.log("Prisma connected");
 
-   await connectRedis();
+    await connectRedis();
+
+    await cleanupStalePrivateCallsOnBoot().catch((err) => {
+      console.error("Stale call cleanup warning:", err.message);
+    });
 
     server.listen(PORT, () => {
       console.log(` Server running on port ${PORT}`);
@@ -41,7 +46,7 @@ const shutdown = async (signal) => {
   server.close(async () => {
     try {
       await prisma.$disconnect();
-      if (redisClient.isOpen) await redisClient.quit().catch(() => {});
+      if (redisClient.isOpen) await redisClient.quit().catch(() => { });
 
       console.log(" All connections closed. Process terminated");
       process.exit(0);
@@ -59,7 +64,7 @@ process.on("unhandledRejection", async (err) => {
   console.error(" Unhandled Rejection:", err);
 
   await prisma.$disconnect();
-  if (redisClient.isOpen) await redisClient.quit().catch(() => {});
+  if (redisClient.isOpen) await redisClient.quit().catch(() => { });
   process.exit(1);
 });
 
@@ -67,6 +72,6 @@ process.on("uncaughtException", async (err) => {
   console.error(" Uncaught Exception:", err);
 
   await prisma.$disconnect();
-  if (redisClient.isOpen) await redisClient.quit().catch(() => {});
+  if (redisClient.isOpen) await redisClient.quit().catch(() => { });
   process.exit(1);
 });

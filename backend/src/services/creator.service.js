@@ -365,6 +365,7 @@ export const getPublicCreatorProfile = async (userId, requesterId) => {
   return {
     ...resolved,
     isOnline: status.isOnline,
+    status: status.status,
     lastSeen: status.lastSeen,
     distanceKm,
     followerCount: follow.followerCount,
